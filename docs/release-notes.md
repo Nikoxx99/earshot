@@ -1,0 +1,9 @@
+Earshot makes AirPods and other Bluetooth headphones behave on Windows 10 and 11.
+
+- Connect only when you ask: Windows stops auto-connecting and stealing your AirPods from the iPhone.
+- Reconnects when AirPods drop after you take the second one out of the case.
+- AirPods battery (left, right, case) in the tray, with a low battery alert.
+- Pauses media when you take an AirPod out and resumes when you put it back.
+- One-click Repair, Ctrl + Alt + A to connect or disconnect, and `earshot-cli`.
+
+**Install:** install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0), unzip `Earshot-*-win-x64.zip` to a folder you will keep (for example `%LOCALAPPDATA%\Programs\Earshot`) and run `Earshot.exe`. The interface is in Spanish.

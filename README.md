@@ -1,77 +1,136 @@
-# Earshot
+# Earshot: AirPods that behave on Windows
 
-Earshot reemplaza el ícono de Bluetooth de la bandeja de Windows. Está pensado para AirPods y sirve para cualquier audífono Bluetooth. Corrige lo que Windows hace mal:
+[![build](https://github.com/Nikoxx99/earshot/actions/workflows/build.yml/badge.svg)](https://github.com/Nikoxx99/earshot/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/Nikoxx99/earshot)](https://github.com/Nikoxx99/earshot/releases/latest)
+[![license](https://img.shields.io/github/license/Nikoxx99/earshot)](LICENSE)
 
-- **Windows no se los quita al iPhone.** Windows se conecta a los audífonos emparejados al prender o despertar el PC. Earshot apaga los perfiles de audio cuando no los estás usando en el PC, así que Windows no tiene nada que conectar. Cuando le das **Conectar**, los vuelve a prender y conecta.
-- **Reconecta cuando se caen.** Al sacar el otro AirPod del estuche, Windows suele perder la conexión. Earshot nota que el estado del estuche acaba de cambiar (lo lee por BLE) y reconecta solo. Si no funciona, reinicia el Bluetooth y reconecta, que es lo mismo que hacías a mano. Si en cambio el iPhone se los llevó, los deja ir.
-- **Batería** de cada AirPod y del estuche, en la ventana y en el ícono de la bandeja (el punto se pone rojo con 20 % o menos).
-- **Pausa al quitarte un AirPod** y sigue cuando te lo vuelves a poner, como en el iPhone.
-- **Audio siempre en alta calidad** (opcional): apaga el micrófono de los audífonos para que Windows nunca pase al modo manos libres, que se oye mono y comprimido.
-- **Reparar** en un clic: apaga y prende el Bluetooth y vuelve a conectar.
-- Atajo global **Ctrl + Alt + A** para conectar o desconectar.
-- Lista de tus otros dispositivos Bluetooth, interruptor del radio, agregar dispositivo, enviar o recibir archivos y configuración, igual que el ícono original.
+**Earshot is a free, open-source tray app for Windows 10 and 11 that fixes how Windows handles AirPods and other Bluetooth headphones.** It replaces the Bluetooth icon in the notification area. Windows stops stealing your AirPods from your iPhone, and Earshot reconnects them when they drop after you open the case. It also shows the battery of each AirPod and the case, and pauses music when you take one out.
 
-> Lo que no se puede hacer: tener los AirPods conectados al iPhone y al PC al mismo tiempo. Los AirPods no tienen multipunto Bluetooth. Con una Mac tampoco están conectados a los dos equipos: los equipos de Apple se coordinan por iCloud y se pasan la conexión entre ellos. Earshot hace que el cambio desde el PC sea de un clic o un atajo.
+[Leer en español](README.es.md)
 
-## Instalar
+<p align="center"><img src="docs/screenshot.png" width="420" alt="Earshot tray flyout on Windows 11 showing AirPods Pro, a Connect button, a Repair button and options such as 'connect only when I ask', 'reconnect if they drop' and 'pause when I take one out'"></p>
 
-Necesitas Windows 10 2004 o posterior (probado en Windows 11 24H2), el runtime de escritorio de .NET 10 y el SDK de .NET 10 para compilar.
+> The interface is in Spanish for now. This README and the code are in English.
+
+## What it fixes
+
+| Windows problem | What Earshot does |
+| --- | --- |
+| Turning on or waking the PC steals the AirPods from the iPhone | **Connect only when I ask.** Earshot turns off the headphones' audio profiles in Windows while you are not using them on the PC, so Windows has nothing to auto-connect. Clicking **Connect** (or pressing **Ctrl + Alt + A**) turns them back on and connects. |
+| Taking the second AirPod out of the case disconnects the first one, and you have to turn Bluetooth off and on | **Reconnect if they drop.** Earshot reads the case and ear state over Bluetooth LE. If the connection drops right after the case or an AirPod changed state, it reconnects. If that fails, it restarts the Bluetooth radio and reconnects. If the iPhone took them, it lets them go. |
+| Windows shows no AirPods battery level | Battery of the left and right AirPod and the case, in the flyout and as a dot on the tray icon (red at 20 % or less), plus a low battery alert. |
+| Music keeps playing when you take an AirPod out | **Pause when I take one out**, resume when you put it back, like on the iPhone. |
+| Windows switches to mono, compressed "hands-free" audio when an app opens the mic | **Always high-quality audio** (optional) turns off the headphones' microphone on this PC. |
+| Bluetooth gets stuck | **Repair** restarts the Bluetooth radio and reconnects in one click. |
+
+It also keeps what the Windows Bluetooth icon does: radio on/off, your other Bluetooth devices, add a device, send or receive files and Bluetooth settings.
+
+### What it cannot do
+
+AirPods cannot stay connected to an iPhone and a Windows PC at the same time: they do not support Bluetooth multipoint. Macs do not do it either. Apple devices hand the connection to each other through iCloud. Earshot makes switching to the PC one click or one shortcut, and makes Windows let go when you are not using them.
+
+## Download and install
+
+1. Install the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) if you don't have it.
+2. Download `Earshot-<version>-win-x64.zip` from the [latest release](https://github.com/Nikoxx99/earshot/releases/latest).
+3. Unzip it to a folder you will keep, for example `%LOCALAPPDATA%\Programs\Earshot`, and run `Earshot.exe`.
+
+No administrator rights are needed. Earshot starts with Windows (you can turn that off in its options). The app is not code-signed, so SmartScreen may warn you the first time: choose *More info → Run anyway*.
+
+Requirements: Windows 10 2004 or later, x64. Tested on Windows 11 24H2 with AirPods Pro 2 (USB-C).
+
+### Build from source
 
 ```powershell
+git clone https://github.com/Nikoxx99/earshot
+cd earshot
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/install.ps1
 ```
 
-Se instala en `%LOCALAPPDATA%\Programs\Earshot`, sin permisos de administrador, y arranca con Windows (puedes desactivarlo en las opciones).
+This needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). It publishes a Release build to `%LOCALAPPDATA%\Programs\Earshot` and starts it.
 
-## Uso
+## How to use it
 
-- **Clic** en el ícono de audífonos: abre la ventana con la batería, Conectar o Desconectar, Reparar y las opciones.
-- **Clic derecho**: menú rápido con las mismas acciones y opciones.
-- Para elegir otros audífonos principales, usa el menú del clic derecho (aparece si tienes más de unos emparejados).
+- **Click** the headphones icon in the tray: battery, Connect/Disconnect, Repair and options.
+- **Right-click**: quick menu with the same actions and checkable options. If you have several headphones paired, pick your main ones there.
+- **Ctrl + Alt + A** anywhere: connect or disconnect.
 
-### Línea de comandos
+### Command line
 
-`earshot-cli` sirve para scripts y diagnóstico:
+`earshot-cli` ships with the app, for scripts and diagnostics:
 
 ```
-earshot-cli status                 Dispositivos emparejados y de audio
-earshot-cli connect [mac]          Conectar (desbloquea si hace falta)
-earshot-cli disconnect [mac]       Desconectar
-earshot-cli repair [mac]           Reiniciar Bluetooth y reconectar
-earshot-cli block|unblock [mac]    Impedir o permitir que Windows conecte solo
-earshot-cli scan [segundos]        Batería y estado de AirPods cercanos (BLE)
+earshot-cli status                 Paired and audio devices
+earshot-cli connect [mac]          Connect (unblocks if needed)
+earshot-cli disconnect [mac]       Disconnect
+earshot-cli repair [mac]           Restart Bluetooth and reconnect
+earshot-cli block|unblock [mac]    Stop or allow Windows auto-connecting them
+earshot-cli radio [on|off]         Bluetooth radio state
+earshot-cli scan [seconds]         Battery and state of nearby AirPods (BLE)
 ```
 
-Sin MAC, usa los primeros AirPods emparejados.
+Without a MAC address it uses the first paired AirPods.
 
-## Cómo funciona
+## Compatibility
 
-| Qué | Cómo |
+- **Connect, disconnect, block auto-connect, repair:** any Bluetooth headphones or speaker that uses A2DP on Windows.
+- **Battery, case and in-ear detection:** Apple headphones that broadcast Apple's proximity pairing advertisement: AirPods (1st, 2nd, 3rd gen), AirPods 4, AirPods Pro, AirPods Pro 2, AirPods Pro 3 and AirPods Max. Only AirPods Pro 2 (USB-C) has been tested.
+- **Adapters:** works with the Windows built-in Bluetooth stack (Microsoft drivers). Cheap USB dongles and USB 3.0 ports nearby cause many drops that no app can fix. A USB 2.0 port or an extension cable helps.
+
+## FAQ
+
+### Why do my AirPods disconnect from Windows when I take the other one out of the case?
+
+When the case opens, the AirPods renegotiate which bud is primary and Windows often drops the audio link instead of following the change. Earshot sees the case and in-ear state change over Bluetooth LE and reconnects right away. If the link is stuck, it restarts the Bluetooth radio and reconnects.
+
+### How do I stop Windows 11 from connecting to my AirPods automatically?
+
+Turn on **Connect only when I ask** in Earshot. It disables the A2DP, AVRCP and hands-free services for those headphones while you are not using them, so Windows cannot auto-connect on boot or wake. The iPhone keeps them. Connecting from Earshot turns the services back on.
+
+### Can I see AirPods battery level on Windows?
+
+Yes. Earshot shows the left, right and case battery, and which ones are charging. Windows itself does not show it. Open the case near the PC or wear an AirPod so it can hear their Bluetooth LE broadcast.
+
+### Does it work without administrator rights?
+
+Yes. Everything uses per-user Windows APIs.
+
+### Does it send any data anywhere?
+
+No. Earshot has no network code, analytics or telemetry. Settings are stored in `%APPDATA%\Earshot\settings.json`.
+
+## How it works
+
+| Feature | Windows API |
 | --- | --- |
-| Conectar y desconectar | `IKsControl` con `KSPROPSETID_BtAudio` / `KSPROPERTY_ONESHOT_RECONNECT` / `ONESHOT_DISCONNECT` sobre el driver de audio Bluetooth. Es lo mismo que hace Configuración de Windows. |
-| Bloquear la conexión automática | `BluetoothSetServiceState` apaga A2DP, AVRCP y manos libres. Sin perfiles no hay driver de audio y Windows no tiene qué conectar. Al conectar se vuelven a prender; Windows tarda unos segundos en reinstalar el audio. |
-| Batería, estuche y oído | Anuncio BLE de "proximity pairing" de Apple (fabricante `0x004C`, tipo `0x07`), que viaja sin cifrar. Se filtra por modelo y por la señal más fuerte para no leer los AirPods de otra persona. |
-| Reparar | `Windows.Devices.Radios` apaga y prende el radio. |
-| Pausar y seguir | `GlobalSystemMediaTransportControlsSessionManager`. |
-| Avisos de conexión | `IMMNotificationClient` de Core Audio. |
+| Connect and disconnect | `IKsControl` with `KSPROPSETID_BtAudio` (`KSPROPERTY_ONESHOT_RECONNECT` / `ONESHOT_DISCONNECT`) on the Bluetooth audio driver, the same call the Settings app makes. |
+| Block auto-connect | `BluetoothSetServiceState` disables A2DP, AVRCP and hands-free. Without them there is no audio driver for Windows to connect. |
+| Battery, case and ear | Apple's proximity pairing BLE advertisement (company `0x004C`, type `0x07`), which is not encrypted, read with `BluetoothLEAdvertisementWatcher`. Filtered by model and signal strength so it does not read someone else's AirPods. |
+| Repair | `Windows.Devices.Radios` turns the radio off and on. |
+| Pause and resume | `GlobalSystemMediaTransportControlsSessionManager`. |
+| Connection events | Core Audio `IMMNotificationClient`. |
 
-Los ajustes se guardan en `%APPDATA%\Earshot\settings.json`.
+Details, byte layouts and timings: [docs/technical-notes.md](docs/technical-notes.md).
 
-### Desinstalar
+## Uninstall
 
-1. Desactiva "Conectar solo cuando yo lo pida" para que Windows recupere el control de los audífonos.
-2. Desactiva "Iniciar con Windows".
-3. Cierra Earshot y borra `%LOCALAPPDATA%\Programs\Earshot` y `%APPDATA%\Earshot`.
+1. Turn off **Connect only when I ask**, so Windows manages the headphones again.
+2. Turn off **Start with Windows**.
+3. Quit Earshot and delete its folder and `%APPDATA%\Earshot`.
 
-## Desarrollo
+## Development
 
 ```powershell
 dotnet build Earshot.slnx
 ```
 
-- `src/Earshot.Core`: Bluetooth clásico, audio, BLE, radio y medios. No tiene interfaz.
-- `src/Earshot`: app de bandeja (WinForms, con la ventana dibujada a mano al estilo de Windows 11).
-- `src/Earshot.Cli`: herramienta de consola.
-- `tools/make-icon.ps1`: regenera el ícono de la app.
+- `src/Earshot.Core`: classic Bluetooth, Core Audio, BLE, radio and media control. No UI.
+- `src/Earshot`: tray app (WinForms, owner-drawn Windows 11 style flyout).
+- `src/Earshot.Cli`: console tool.
+- `tools/make-icon.ps1`: regenerates the app icon.
 
-Licencia MIT.
+Agents and contributors: start with [AGENTS.md](AGENTS.md). Pushing a `v*` tag builds and publishes a release.
+
+## License
+
+[MIT](LICENSE). Not affiliated with Apple or Microsoft. AirPods is a trademark of Apple Inc.
