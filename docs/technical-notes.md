@@ -77,7 +77,9 @@ Code: [`AirPodsAdvertisement.cs`](../src/Earshot.Core/Apple/AirPodsAdvertisement
 
 ## Telling "the case was opened" apart from "the iPhone took them"
 
-When the audio connection drops, Earshot checks the last BLE state change. If the case lid or an AirPod changed state in the previous 40 s and at least one AirPod is in an ear, it was a case event, so Earshot reconnects. If that fails, it restarts the radio and tries again, at most once every 2 minutes. Otherwise the iPhone (or another device) probably took them, and Earshot only offers a reconnect notification.
+When the audio connection drops, Earshot checks the last BLE state change. If the case lid or an AirPod changed state in the previous 40 s and at least one AirPod is in an ear, it was a case event, so Earshot reconnects. If that fails, it restarts the radio and tries again, at most once every 2 minutes. Otherwise the iPhone (or another device) probably took them, and Earshot lets them go.
+
+Most drops are on purpose, so Earshot stays quiet. It waits 4 s for BLE to catch up and for Windows to reconnect on its own, then shows a "click to reconnect" notification only if the link is still down and fresh BLE data says an AirPod is in an ear and none is charging in the case. Putting them away, switching off non-Apple headphones or losing BLE data never notifies. Connecting doesn't notify either: the chime and the tray icon are enough.
 
 Code: `HandleDropAsync` in [`AppController.cs`](../src/Earshot/AppController.cs).
 
