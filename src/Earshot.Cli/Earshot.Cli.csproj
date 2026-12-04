@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>earshot-cli</AssemblyName>
+    <RootNamespace>Earshot.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Earshot.Core\Earshot.Core.csproj" />
+  </ItemGroup>
+
+</Project>

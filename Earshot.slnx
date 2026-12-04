@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Earshot.Cli/Earshot.Cli.csproj" />
+    <Project Path="src/Earshot.Core/Earshot.Core.csproj" />
+    <Project Path="src/Earshot/Earshot.csproj" />
+  </Folder>
+</Solution>

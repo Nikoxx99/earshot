@@ -1,0 +1,472 @@
+using Earshot.Core;
+using Earshot.Core.Apple;
+using Earshot.Core.Bluetooth;
+using Earshot.Core.Media;
+using Microsoft.Win32;
+
+namespace Earshot;
+
+public enum PhonesState { NotFound, Disconnected, Blocked, Connected }
+
+public sealed record OtherDevice(string Name, bool Connected, ulong? ClassicAddress, bool IsAudio);
+
+/// <summary>
+/// Everything Earshot does, independent of how it is drawn. Lives on the UI thread; background
+/// work hops back through the captured SynchronizationContext.
+/// </summary>
+public sealed class AppController : IDisposable
+{
+    private readonly SynchronizationContext _ui;
+    private readonly AirPodsScanner _scanner = new();
+    private readonly AudioDeviceWatcher? _audioWatcher;
+    private readonly System.Windows.Forms.Timer _refreshDebounce = new() { Interval = 600 };
+    private readonly System.Windows.Forms.Timer _poll = new() { Interval = 15000 };
+    private readonly System.Windows.Forms.Timer _blockTimer = new() { Interval = 15000 };
+    private HeadphonesController? _phones;
+    private bool _refreshing;
+    private bool _refreshQueued;
+    private DateTime _ignoreDropsUntil = DateTime.MinValue;
+    private DateTime _lastAutoRepair = DateTime.MinValue;
+    private int _podsInEarWhenPaused = -1;
+    private bool _lowBatteryWarned;
+
+    public Settings Settings { get; }
+    public PhonesState State { get; private set; } = PhonesState.NotFound;
+    public string PhonesName { get; private set; } = "Audífonos";
+    public string? Busy { get; private set; }
+    public bool RadioOn { get; private set; } = true;
+    public AirPodsAdvertisement? Battery => _scanner.Latest;
+    public IReadOnlyList<OtherDevice> Others { get; private set; } = [];
+    public IReadOnlyList<PairedDevice> AudioCandidates { get; private set; } = [];
+    public ulong? PhonesAddress => _phones?.Address;
+
+    /// <summary>State changed; redraw.</summary>
+    public event Action? Changed;
+
+    /// <summary>Something worth a notification: (title, text, click action).</summary>
+    public event Action<string, string, Action?>? Notify;
+
+    public AppController(Settings settings)
+    {
+        _ui = SynchronizationContext.Current ?? throw new InvalidOperationException("Create on the UI thread.");
+        Settings = settings;
+
+        _refreshDebounce.Tick += (_, _) => { _refreshDebounce.Stop(); _ = RefreshAsync(); };
+        _poll.Tick += (_, _) => _ = RefreshAsync();
+        _blockTimer.Tick += (_, _) => { _blockTimer.Stop(); _ = BlockIfIdleAsync(); };
+
+        try
+        {
+            _audioWatcher = new AudioDeviceWatcher();
+            _audioWatcher.Changed += () => _ui.Post(_ => QueueRefresh(), null);
+        }
+        catch { /* no audio service: polling still works */ }
+
+        _scanner.StateChanged += (prev, now) => _ui.Post(_ => OnPodsChanged(prev, now), null);
+        _scanner.Received += _ => _ui.Post(_ => Changed?.Invoke(), null);
+
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionEnding += OnSessionEnding;
+    }
+
+    public async Task StartAsync()
+    {
+        try { _scanner.Start(); } catch { }
+        _poll.Start();
+        await RefreshAsync();
+        if (Settings.ManualConnectOnly && State == PhonesState.Disconnected)
+            await BlockIfIdleAsync();
+    }
+
+    // ---------- Actions ----------
+
+    public Task ToggleAsync() => State == PhonesState.Connected ? DisconnectAsync() : ConnectAsync();
+
+    public async Task ConnectAsync()
+    {
+        if (_phones is null || Busy is not null) return;
+        var phones = _phones;
+        var result = await RunBusyAsync(State == PhonesState.Blocked ? "Preparando el audio…" : "Conectando…",
+            () => phones.ConnectAsync(includeVoice: !Settings.HighQualityOnly));
+        switch (result)
+        {
+            case HeadphonesResult.TimedOut:
+                Notify?.Invoke("No se pudieron conectar",
+                    $"Revisa que {PhonesName} estén fuera del estuche y cerca. Si siguen fallando, usa Reparar.", null);
+                break;
+            case HeadphonesResult.BluetoothOff:
+                Notify?.Invoke("El Bluetooth está apagado", "Préndelo para conectar tus audífonos.", null);
+                break;
+        }
+    }
+
+    public async Task DisconnectAsync()
+    {
+        if (_phones is null || Busy is not null) return;
+        var phones = _phones;
+        _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(30);
+        _blockTimer.Stop();
+        await RunBusyAsync("Desconectando…", () => phones.DisconnectAsync(block: Settings.ManualConnectOnly));
+    }
+
+    public async Task RepairAsync()
+    {
+        if (_phones is null || Busy is not null) return;
+        var phones = _phones;
+        _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(60);
+        var result = await RunBusyAsync("Reiniciando el Bluetooth…", () => phones.RepairAsync(includeVoice: !Settings.HighQualityOnly));
+        if (result != HeadphonesResult.Connected && result != HeadphonesResult.AlreadyConnected)
+            Notify?.Invoke("Reparar no bastó", "Saca los dos AirPods del estuche, acércalos al PC e inténtalo otra vez.", null);
+    }
+
+    public async Task SetRadioAsync(bool on)
+    {
+        if (Busy is not null) return;
+        _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(20);
+        await RunBusyAsync(on ? "Prendiendo el Bluetooth…" : "Apagando el Bluetooth…", async () =>
+        {
+            await BluetoothRadio.SetAsync(on);
+            await Task.Delay(1500);
+            return HeadphonesResult.Connected;
+        });
+    }
+
+    public void SelectPhones(ulong address)
+    {
+        Settings.MainDevice = address.ToString("X12");
+        Settings.AppleModel = 0;
+        Settings.Save();
+        _phones = null;
+        _ = RefreshAsync();
+    }
+
+    // ---------- Options ----------
+
+    public void SetManualConnectOnly(bool value)
+    {
+        Settings.ManualConnectOnly = value;
+        Settings.Save();
+        if (value && State == PhonesState.Disconnected) _ = BlockIfIdleAsync();
+        if (!value && State == PhonesState.Blocked && _phones is { } phones)
+            _ = RunBusyAsync("Devolviendo el control a Windows…", () =>
+            {
+                phones.Unblock(includeVoice: !Settings.HighQualityOnly);
+                return Task.FromResult(HeadphonesResult.Disconnected);
+            });
+        Changed?.Invoke();
+    }
+
+    public void SetAutoReconnect(bool value) { Settings.AutoReconnect = value; Settings.Save(); Changed?.Invoke(); }
+
+    public void SetPauseOnEarRemoval(bool value) { Settings.PauseOnEarRemoval = value; Settings.Save(); Changed?.Invoke(); }
+
+    public void SetLowBatteryAlerts(bool value) { Settings.LowBatteryAlerts = value; Settings.Save(); Changed?.Invoke(); }
+
+    public void SetHighQualityOnly(bool value)
+    {
+        Settings.HighQualityOnly = value;
+        Settings.Save();
+        if (_phones is { } phones && State is PhonesState.Connected or PhonesState.Disconnected)
+        {
+            _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(30);
+            _ = RunBusyAsync(value ? "Apagando el micrófono…" : "Prendiendo el micrófono…", () =>
+            {
+                phones.SetVoice(!value);
+                return Task.FromResult(HeadphonesResult.Connected);
+            });
+        }
+        Changed?.Invoke();
+    }
+
+    public void SetStartWithWindows(bool value)
+    {
+        Settings.StartWithWindows = value;
+        Settings.Save();
+        WindowsIntegration.SetStartWithWindows(value);
+        Changed?.Invoke();
+    }
+
+    public void SetHideWindowsIcon(bool value)
+    {
+        Settings.HideWindowsBluetoothIcon = value;
+        Settings.Save();
+        WindowsIntegration.SetWindowsBluetoothIconVisible(!value);
+        Changed?.Invoke();
+    }
+
+    // ---------- State ----------
+
+    public void QueueRefresh()
+    {
+        _refreshDebounce.Stop();
+        _refreshDebounce.Start();
+    }
+
+    public async Task RefreshAsync()
+    {
+        if (_refreshing) { _refreshQueued = true; return; }
+        _refreshing = true;
+        try
+        {
+            var snapshot = await Task.Run(TakeSnapshot);
+            var radio = await BluetoothRadio.IsOnAsync();
+            var le = await LowEnergyDevices.GetPairedAsync();
+            Apply(snapshot, radio ?? snapshot.HasRadio, le);
+        }
+        catch { }
+        finally
+        {
+            _refreshing = false;
+            if (_refreshQueued) { _refreshQueued = false; QueueRefresh(); }
+        }
+    }
+
+    private sealed record Snapshot(bool HasRadio, IReadOnlyList<PairedDevice> Paired, IReadOnlyList<BtAudioDevice> Audio, ulong? Main, bool Blocked);
+
+    private Snapshot TakeSnapshot()
+    {
+        var hasRadio = ClassicBluetooth.HasRadio();
+        var paired = ClassicBluetooth.GetPairedDevices();
+        var audio = BluetoothAudio.GetDevices();
+        ulong? main = null;
+        if (BtAddress.TryParse(Settings.MainDevice, out var saved) && paired.Any(p => p.Address == saved)) main = saved;
+        main ??= paired.FirstOrDefault(p => p.LooksLikeAirPods)?.Address
+              ?? audio.FirstOrDefault(a => a.Address is not null)?.Address
+              ?? paired.FirstOrDefault(p => p.IsAudio)?.Address;
+        var blocked = false;
+        if (main is { } m && hasRadio)
+        {
+            try { blocked = !ClassicBluetooth.GetEnabledServices(m).Contains(BtServices.AudioSink); } catch { }
+        }
+        return new Snapshot(hasRadio, paired, audio, main, blocked);
+    }
+
+    private void Apply(Snapshot s, bool radioOn, IReadOnlyList<LowEnergyDevice> le)
+    {
+        var previous = State;
+        RadioOn = radioOn;
+        AudioCandidates = s.Paired.Where(p => p.IsAudio || p.LooksLikeAirPods).ToList();
+
+        if (s.Main is { } main)
+        {
+            if (_phones?.Address != main)
+            {
+                _phones = new HeadphonesController(main);
+                ConfigureScannerFor(main);
+            }
+            var paired = s.Paired.First(p => p.Address == main);
+            PhonesName = paired.Name;
+            var audio = s.Audio.FirstOrDefault(a => a.Address == main);
+            if (paired.LooksLikeAirPods) LearnAppleModel(main, audio);
+            State =audio?.Connected == true ? PhonesState.Connected
+                : s.Blocked ? PhonesState.Blocked
+                : PhonesState.Disconnected;
+        }
+        else
+        {
+            _phones = null;
+            State = PhonesState.NotFound;
+        }
+
+        Others = s.Paired.Where(p => p.Address != s.Main)
+            .Select(p => new OtherDevice(p.Name, s.Audio.FirstOrDefault(a => a.Address == p.Address)?.Connected ?? p.Connected, p.Address, p.IsAudio))
+            .Concat(le.Where(l => !s.Paired.Any(p => p.Name == l.Name)).Select(l => new OtherDevice(l.Name, l.Connected, null, false)))
+            .OrderByDescending(o => o.Connected).ThenBy(o => o.Name)
+            .ToList();
+
+        if (previous != State) OnStateTransition(previous, State);
+        Changed?.Invoke();
+    }
+
+    private void ConfigureScannerFor(ulong address)
+    {
+        _scanner.ModelFilter = Settings.MainDevice == address.ToString("X12") && Settings.AppleModel is > 0
+            ? (ushort)Settings.AppleModel
+            : null;
+    }
+
+    /// <summary>
+    /// The Bluetooth driver id carries Apple's product id ("vid&amp;0001004c_pid&amp;2024"); the BLE
+    /// advertisement carries the same number byte-swapped (0x2420). Remember it so strangers'
+    /// AirPods of other models are ignored.
+    /// </summary>
+    private void LearnAppleModel(ulong address, BtAudioDevice? audio)
+    {
+        var filter = audio?.FilterIds.FirstOrDefault(f => f.Contains("vid&0001004c_pid&", StringComparison.OrdinalIgnoreCase));
+        if (filter is null) return;
+        var at = filter.IndexOf("_pid&", StringComparison.OrdinalIgnoreCase) + 5;
+        if (at + 4 > filter.Length || !ushort.TryParse(filter.AsSpan(at, 4), System.Globalization.NumberStyles.HexNumber, null, out var pid)) return;
+        var model = (ushort)((pid & 0xFF) << 8 | pid >> 8);
+        if (Settings.AppleModel == model && Settings.MainDevice == address.ToString("X12")) return;
+        Settings.MainDevice = address.ToString("X12");
+        Settings.AppleModel = model;
+        Settings.Save();
+        _scanner.ModelFilter = model;
+    }
+
+    private void OnStateTransition(PhonesState from, PhonesState to)
+    {
+        if (to == PhonesState.Connected)
+        {
+            _blockTimer.Stop();
+            _lowBatteryWarned = false;
+            if (from is PhonesState.Disconnected or PhonesState.Blocked && Busy is null)
+                Notify?.Invoke($"{PhonesName} conectados", BatteryLine() ?? "Listos en este PC.", null);
+            return;
+        }
+
+        if (from == PhonesState.Connected && to == PhonesState.Disconnected)
+        {
+            if (Busy is not null || DateTime.UtcNow < _ignoreDropsUntil) { ScheduleBlock(); return; }
+            _ = HandleDropAsync();
+        }
+    }
+
+    /// <summary>
+    /// The link dropped and nobody asked for it. If the case or pods just changed state (you took the
+    /// other AirPod out), it is the Windows bug: reconnect. Otherwise another device (your iPhone)
+    /// probably took them, so let them go and block Windows from grabbing them back.
+    /// </summary>
+    private async Task HandleDropAsync()
+    {
+        var ad = _scanner.Latest;
+        var caseActivity = DateTimeOffset.Now - _scanner.LastStateChange < TimeSpan.FromSeconds(40);
+        var wearing = ad is null || ad.PodsInEar > 0;
+        if (Settings.AutoReconnect && caseActivity && wearing && _phones is { } phones)
+        {
+            var result = await RunBusyAsync("Reconectando…", () => phones.ConnectAsync(includeVoice: !Settings.HighQualityOnly));
+            if (result is HeadphonesResult.Connected or HeadphonesResult.AlreadyConnected) return;
+            if (DateTime.UtcNow - _lastAutoRepair > TimeSpan.FromMinutes(2))
+            {
+                _lastAutoRepair = DateTime.UtcNow;
+                _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(60);
+                result = await RunBusyAsync("Reiniciando el Bluetooth…", () => phones.RepairAsync(includeVoice: !Settings.HighQualityOnly));
+                if (result is HeadphonesResult.Connected or HeadphonesResult.AlreadyConnected) return;
+            }
+        }
+        Notify?.Invoke($"{PhonesName} se desconectaron", "Haz clic para volver a conectarlos.", () => _ = ConnectAsync());
+        ScheduleBlock();
+    }
+
+    private void ScheduleBlock()
+    {
+        if (!Settings.ManualConnectOnly) return;
+        _blockTimer.Stop();
+        _blockTimer.Start();
+    }
+
+    private async Task BlockIfIdleAsync()
+    {
+        if (!Settings.ManualConnectOnly || _phones is not { } phones || Busy is not null) return;
+        await RefreshAsync();
+        if (State != PhonesState.Disconnected) return;
+        await RunBusyAsync("Bloqueando la conexión automática…", () =>
+        {
+            phones.Block();
+            return Task.FromResult(HeadphonesResult.Disconnected);
+        }, quiet: true);
+    }
+
+    private void OnPodsChanged(AirPodsAdvertisement? previous, AirPodsAdvertisement now)
+    {
+        if (State == PhonesState.Connected && Settings.PauseOnEarRemoval && previous is not null)
+        {
+            if (now.PodsInEar < previous.PodsInEar && _podsInEarWhenPaused < 0)
+            {
+                var before = previous.PodsInEar;
+                _ = Task.Run(async () =>
+                {
+                    if (await MediaControl.PauseIfPlayingAsync()) _ui.Post(_ => _podsInEarWhenPaused = before, null);
+                });
+            }
+            else if (_podsInEarWhenPaused >= 0 && now.PodsInEar >= _podsInEarWhenPaused)
+            {
+                _podsInEarWhenPaused = -1;
+                _ = Task.Run(MediaControl.PlayAsync);
+            }
+        }
+        if (now.PodsInEar == 0 && _podsInEarWhenPaused >= 0 && previous?.PodsInEar == 0) _podsInEarWhenPaused = -1;
+
+        CheckBattery(now);
+        Changed?.Invoke();
+    }
+
+    private void CheckBattery(AirPodsAdvertisement ad)
+    {
+        if (!Settings.LowBatteryAlerts || State != PhonesState.Connected) return;
+        var levels = new[] { ad.LeftInEar ? ad.Left : null, ad.RightInEar ? ad.Right : null }.OfType<int>().ToList();
+        if (levels.Count == 0) return;
+        var min = levels.Min();
+        if (min <= 20 && !_lowBatteryWarned)
+        {
+            _lowBatteryWarned = true;
+            Notify?.Invoke("Batería baja", $"A tus AirPods les queda {min} %. {BatteryLine()}", null);
+        }
+        else if (min >= 30) _lowBatteryWarned = false;
+    }
+
+    public string? BatteryLine()
+    {
+        var ad = Battery;
+        if (ad is null) return null;
+        var parts = new List<string>();
+        if (ad.Left is { } l) parts.Add($"Izq. {l} %");
+        if (ad.Right is { } r) parts.Add($"Der. {r} %");
+        if (ad.Case is { } c) parts.Add($"Estuche {c} %");
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    private async Task<HeadphonesResult> RunBusyAsync(string label, Func<Task<HeadphonesResult>> work, bool quiet = false)
+    {
+        Busy = label;
+        Changed?.Invoke();
+        try
+        {
+            return await Task.Run(work);
+        }
+        catch (Exception ex)
+        {
+            if (!quiet) Notify?.Invoke("Algo falló", ex.Message, null);
+            return HeadphonesResult.TimedOut;
+        }
+        finally
+        {
+            Busy = null;
+            await RefreshAsync();
+        }
+    }
+
+    // ---------- Sleep and shutdown: the moments Windows would steal them from the iPhone ----------
+
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend && Settings.ManualConnectOnly && _phones is { } phones)
+        {
+            _ignoreDropsUntil = DateTime.UtcNow.AddMinutes(1);
+            try { phones.DisconnectAsync(block: true).GetAwaiter().GetResult(); } catch { }
+        }
+        else if (e.Mode == PowerModes.Resume)
+        {
+            _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(30);
+            QueueRefresh();
+        }
+    }
+
+    private void OnSessionEnding(object? sender, SessionEndingEventArgs e)
+    {
+        if (!Settings.ManualConnectOnly || _phones is not { } phones) return;
+        _ignoreDropsUntil = DateTime.UtcNow.AddMinutes(5);
+        try { phones.DisconnectAsync(block: true).GetAwaiter().GetResult(); } catch { }
+    }
+
+    public void Dispose()
+    {
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionEnding -= OnSessionEnding;
+        _scanner.Dispose();
+        _audioWatcher?.Dispose();
+        _poll.Dispose();
+        _refreshDebounce.Dispose();
+        _blockTimer.Dispose();
+    }
+}
