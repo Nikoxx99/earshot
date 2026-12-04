@@ -176,7 +176,12 @@ internal sealed class FlyoutForm : Form
         var cx = card.X + inner;
         var cw = card.Width - inner * 2;
 
-        if (_app.State == PhonesState.NotFound)
+        if (!_app.Loaded)
+        {
+            if (paint) Txt(g, "Buscando tus dispositivos…", body, _t.TextSecondary, new Rectangle(cx, cy, cw, S(20)));
+            cy += S(20);
+        }
+        else if (_app.State == PhonesState.NotFound)
         {
             if (paint)
             {

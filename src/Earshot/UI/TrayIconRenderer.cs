@@ -13,19 +13,27 @@ internal static class TrayIconRenderer
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            g.TextRenderingHint = TextRenderingHint.AntiAlias;
             g.Clear(Color.Transparent);
 
             var dark = Theme.IsSystemDark();
             var fg = dark ? Color.White : Color.Black;
             var glyph = app.State == PhonesState.NotFound ? Glyphs.Bluetooth : Glyphs.Headphones;
-            var alpha = app.State == PhonesState.Connected ? 255 : 120;
-            if (!app.RadioOn) alpha = 90;
+            var alpha = !app.RadioOn ? 110 : app.State == PhonesState.Connected ? 255 : 215;
 
-            using var font = new Font(Theme.IconFont, size * 0.78f, GraphicsUnit.Pixel);
+            // Fluent icon glyphs are drawn on a 1em grid: an em of `size` pixels fills the icon.
+            using var font = new Font(Theme.IconFont, size, GraphicsUnit.Pixel);
             using var brush = new SolidBrush(Color.FromArgb(alpha, fg));
-            var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString(glyph, font, brush, new RectangleF(0, size * 0.02f, size, size), fmt);
+            using var path = new GraphicsPath();
+            path.AddString(glyph, font.FontFamily, (int)FontStyle.Regular, size, new PointF(0, 0), StringFormat.GenericTypographic);
+            var bounds = path.GetBounds();
+            using (var m = new Matrix())
+            {
+                // Center the glyph's ink in the icon.
+                m.Translate((size - bounds.Width) / 2f - bounds.X, (size - bounds.Height) / 2f - bounds.Y);
+                path.Transform(m);
+            }
+            g.FillPath(brush, path);
 
             Color? dot = null;
             if (app.Busy is not null) dot = Color.FromArgb(0x4C, 0xC2, 0xFF);

@@ -46,7 +46,7 @@ internal static class WindowsIntegration
         {
             using var key = root.OpenSubKey(name, writable: true);
             if (key?.GetValue("ExecutablePath") is string path &&
-                string.Equals(path, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                string.Equals(ExpandKnownFolder(path), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
             {
                 key.SetValue("IsPromoted", 1, RegistryValueKind.DWord);
                 return true;
@@ -68,6 +68,19 @@ internal static class WindowsIntegration
         try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
         catch { }
     }
+
+    /// <summary>Explorer stores paths like "{F1B32785-...}\Programs\Earshot\Earshot.exe" (known folder id + rest).</summary>
+    private static string ExpandKnownFolder(string path)
+    {
+        if (path.Length < 39 || path[0] != '{' || path[37] != '}' || !Guid.TryParse(path[..38], out var folder))
+            return path;
+        if (SHGetKnownFolderPath(folder, 0, IntPtr.Zero, out var ptr) != 0) return path;
+        try { return Path.Combine(Marshal.PtrToStringUni(ptr)!, path[39..]); }
+        finally { Marshal.FreeCoTaskMem(ptr); }
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid rfid, uint flags, IntPtr token, out IntPtr path);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string lParam, uint flags, uint timeout, out IntPtr result);

@@ -42,16 +42,33 @@ internal sealed class TrayApp : ApplicationContext
 
     private void FirstRun(Settings settings)
     {
+        // Keep autostart pointing at this copy (it moves when you reinstall somewhere else).
+        if (settings.StartWithWindows && !WindowsIntegration.IsStartWithWindows())
+            WindowsIntegration.SetStartWithWindows(true);
+
+        // Show the icon on the taskbar once per install location; later the user decides.
+        var exe = Environment.ProcessPath ?? "";
+        if (!string.Equals(settings.PromotedPath, exe, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = Task.Run(async () =>
+            {
+                // Explorer registers the icon a moment after it first appears.
+                for (var i = 0; i < 15; i++)
+                {
+                    if (WindowsIntegration.PromoteTrayIcon())
+                    {
+                        settings.PromotedPath = exe;
+                        settings.Save();
+                        return;
+                    }
+                    await Task.Delay(1000);
+                }
+            });
+        }
+
         if (settings.FirstRunDone) return;
         settings.FirstRunDone = true;
         settings.Save();
-        if (settings.StartWithWindows) WindowsIntegration.SetStartWithWindows(true);
-        _ = Task.Run(async () =>
-        {
-            // Explorer registers the icon a moment after it first appears.
-            for (var i = 0; i < 10 && !WindowsIntegration.PromoteTrayIcon(); i++)
-                await Task.Delay(1000);
-        });
         ShowNotification("Earshot está en la bandeja",
             "Haz clic en el ícono de audífonos para conectar, ver la batería y ajustar las opciones.", () => _flyout.ShowNear());
     }
@@ -137,7 +154,8 @@ internal sealed class TrayApp : ApplicationContext
     private string Tooltip()
     {
         string text;
-        if (_app.State == PhonesState.NotFound) text = "Earshot · sin audífonos emparejados";
+        if (!_app.Loaded) text = "Earshot";
+        else if (_app.State == PhonesState.NotFound) text = "Earshot · sin audífonos emparejados";
         else
         {
             var state = _app.Busy ?? _app.State switch

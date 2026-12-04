@@ -44,6 +44,9 @@ try
         case "scan":
             await Scan(rest.Length > 0 ? int.Parse(rest[0]) : 15);
             break;
+        case "scanraw":
+            await ScanRaw(rest.Length > 0 ? int.Parse(rest[0]) : 10);
+            break;
         default:
             Console.WriteLine("""
                 earshot-cli status                 Dispositivos emparejados y de audio
@@ -91,6 +94,25 @@ static void PrintDevices()
         Console.WriteLine($"  {(d.Address is { } a ? BtAddress.Format(a) : "?                ")}  {(d.Connected ? "conectado   " : "desconectado")}  {d.Name}  container={d.ContainerId}");
         foreach (var f in d.FilterIds) Console.WriteLine($"      {f}");
     }
+}
+
+static async Task ScanRaw(int seconds)
+{
+    // Every BLE advertisement, grouped by manufacturer: tells whether the adapter is scanning at all.
+    var counts = new System.Collections.Concurrent.ConcurrentDictionary<string, int>();
+    var watcher = new Windows.Devices.Bluetooth.Advertisement.BluetoothLEAdvertisementWatcher();
+    watcher.Received += (_, a) =>
+    {
+        var md = a.Advertisement.ManufacturerData.FirstOrDefault();
+        var key = md is null ? "(sin fabricante)" : $"0x{md.CompanyId:X4}" + (md.CompanyId == 0x004C && md.Data.Length > 0 ? $" tipo 0x{System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.GetByte(md.Data, 0):X2}" : "");
+        counts.AddOrUpdate(key, 1, (_, n) => n + 1);
+    };
+    watcher.Start();
+    await Task.Delay(TimeSpan.FromSeconds(seconds));
+    watcher.Stop();
+    Console.WriteLine($"Watcher: {watcher.Status}");
+    foreach (var (k, v) in counts.OrderByDescending(p => p.Value)) Console.WriteLine($"  {k,-24} {v}");
+    if (counts.IsEmpty) Console.WriteLine("  No llegó ningún anuncio BLE.");
 }
 
 static async Task Scan(int seconds)

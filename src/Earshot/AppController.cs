@@ -241,8 +241,12 @@ public sealed class AppController : IDisposable
         return new Snapshot(hasRadio, paired, audio, main, blocked);
     }
 
+    /// <summary>True once the first scan of devices finished.</summary>
+    public bool Loaded { get; private set; }
+
     private void Apply(Snapshot s, bool radioOn, IReadOnlyList<LowEnergyDevice> le)
     {
+        Loaded = true;
         var previous = State;
         RadioOn = radioOn;
         AudioCandidates = s.Paired.Where(p => p.IsAudio || p.LooksLikeAirPods).ToList();

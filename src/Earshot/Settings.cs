@@ -31,6 +31,9 @@ public sealed class Settings
 
     public bool FirstRunDone { get; set; }
 
+    /// <summary>Install location whose tray icon was already moved out of the overflow.</summary>
+    public string PromotedPath { get; set; } = "";
+
     private static string FilePath => Path.Combine(AppPaths.DataDir, "settings.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
