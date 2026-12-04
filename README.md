@@ -10,7 +10,7 @@
 
 <p align="center"><img src="docs/screenshot.png" width="420" alt="Earshot tray flyout on Windows 11 showing AirPods Pro, a Connect button, a Repair button and options such as 'connect only when I ask', 'reconnect if they drop' and 'pause when I take one out'"></p>
 
-> The interface is in Spanish for now. This README and the code are in English.
+The interface is in English and Spanish and follows your Windows display language.
 
 ## What it fixes
 
@@ -98,6 +98,10 @@ Yes. Everything uses per-user Windows APIs.
 ### Does it send any data anywhere?
 
 No. Earshot has no network code, analytics or telemetry. Settings are stored in `%APPDATA%\Earshot\settings.json`.
+
+### Can I change the language?
+
+Earshot uses Spanish when Windows is in Spanish and English otherwise. To force one, set `"Language": "en"` or `"es"` in `%APPDATA%\Earshot\settings.json` and restart Earshot.
 
 ## How it works
 

@@ -18,7 +18,9 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
         using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
-        var app = new TrayApp(Settings.Load());
+        var settings = Settings.Load();
+        Earshot.Core.Lang.Set(settings.Language);
+        var app = new TrayApp(settings);
 
         var ui = SynchronizationContext.Current!;
         var waiter = ThreadPool.RegisterWaitForSingleObject(showEvent,

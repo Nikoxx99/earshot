@@ -1,5 +1,6 @@
 using Earshot.UI;
 using Microsoft.Win32;
+using static Earshot.Core.Lang;
 
 namespace Earshot;
 
@@ -29,7 +30,7 @@ internal sealed class TrayApp : ApplicationContext
         _hotkey = new HotkeyWindow();
         _hotkey.Pressed += () => _ = _app.ToggleAsync();
         var hotkeyOk = _hotkey.Register(HotkeyWindow.MOD_CONTROL | HotkeyWindow.MOD_ALT, Keys.A);
-        _flyout.HotkeyText = hotkeyOk ? "Atajo: Ctrl + Alt + A" : "";
+        _flyout.HotkeyText = hotkeyOk ? T("Atajo: Ctrl + Alt + A", "Shortcut: Ctrl + Alt + A") : "";
 
         _app.Changed += UpdateIcon;
         _app.Notify += ShowNotification;
@@ -69,8 +70,9 @@ internal sealed class TrayApp : ApplicationContext
         if (settings.FirstRunDone) return;
         settings.FirstRunDone = true;
         settings.Save();
-        ShowNotification("Earshot está en la bandeja",
-            "Haz clic en el ícono de audífonos para conectar, ver la batería y ajustar las opciones.", () => _flyout.ShowNear());
+        ShowNotification(T("Earshot está en la bandeja", "Earshot is in the tray"),
+            T("Haz clic en el ícono de audífonos para conectar, ver la batería y ajustar las opciones.",
+              "Click the headphones icon to connect, see the battery and change the options."), () => _flyout.ShowNear());
     }
 
     private void OnIconMouseUp(object? sender, MouseEventArgs e)
@@ -98,22 +100,22 @@ internal sealed class TrayApp : ApplicationContext
             _menu.Items.Add(header);
             if (_app.BatteryLine() is { } battery)
                 _menu.Items.Add(new ToolStripMenuItem(battery) { Enabled = false });
-            _menu.Items.Add(Item(_app.State == PhonesState.Connected ? "Desconectar" : "Conectar", () => _ = _app.ToggleAsync(), !busy, "Ctrl+Alt+A"));
-            _menu.Items.Add(Item("Reparar conexión", () => _ = _app.RepairAsync(), !busy));
+            _menu.Items.Add(Item(_app.State == PhonesState.Connected ? T("Desconectar", "Disconnect") : T("Conectar", "Connect"), () => _ = _app.ToggleAsync(), !busy, "Ctrl+Alt+A"));
+            _menu.Items.Add(Item(T("Reparar conexión", "Repair connection"), () => _ = _app.RepairAsync(), !busy));
             _menu.Items.Add(new ToolStripSeparator());
         }
 
-        _menu.Items.Add(Check("Conectar solo cuando yo lo pida", s.ManualConnectOnly, () => _app.SetManualConnectOnly(!s.ManualConnectOnly)));
-        _menu.Items.Add(Check("Reconectar si se caen", s.AutoReconnect, () => _app.SetAutoReconnect(!s.AutoReconnect)));
-        _menu.Items.Add(Check("Pausar al quitarte un AirPod", s.PauseOnEarRemoval, () => _app.SetPauseOnEarRemoval(!s.PauseOnEarRemoval)));
-        _menu.Items.Add(Check("Audio siempre en alta calidad", s.HighQualityOnly, () => _app.SetHighQualityOnly(!s.HighQualityOnly)));
-        _menu.Items.Add(Check("Avisar con batería baja", s.LowBatteryAlerts, () => _app.SetLowBatteryAlerts(!s.LowBatteryAlerts)));
-        _menu.Items.Add(Check("Iniciar con Windows", s.StartWithWindows, () => _app.SetStartWithWindows(!s.StartWithWindows)));
-        _menu.Items.Add(Check("Ocultar el ícono de Bluetooth de Windows", s.HideWindowsBluetoothIcon, () => _app.SetHideWindowsIcon(!s.HideWindowsBluetoothIcon)));
+        _menu.Items.Add(Check(T("Conectar solo cuando yo lo pida", "Connect only when I ask"), s.ManualConnectOnly, () => _app.SetManualConnectOnly(!s.ManualConnectOnly)));
+        _menu.Items.Add(Check(T("Reconectar si se caen", "Reconnect if they drop"), s.AutoReconnect, () => _app.SetAutoReconnect(!s.AutoReconnect)));
+        _menu.Items.Add(Check(T("Pausar al quitarte un AirPod", "Pause when I take one out"), s.PauseOnEarRemoval, () => _app.SetPauseOnEarRemoval(!s.PauseOnEarRemoval)));
+        _menu.Items.Add(Check(T("Audio siempre en alta calidad", "Always high-quality audio"), s.HighQualityOnly, () => _app.SetHighQualityOnly(!s.HighQualityOnly)));
+        _menu.Items.Add(Check(T("Avisar con batería baja", "Low battery alerts"), s.LowBatteryAlerts, () => _app.SetLowBatteryAlerts(!s.LowBatteryAlerts)));
+        _menu.Items.Add(Check(T("Iniciar con Windows", "Start with Windows"), s.StartWithWindows, () => _app.SetStartWithWindows(!s.StartWithWindows)));
+        _menu.Items.Add(Check(T("Ocultar el ícono de Bluetooth de Windows", "Hide the Windows Bluetooth icon"), s.HideWindowsBluetoothIcon, () => _app.SetHideWindowsIcon(!s.HideWindowsBluetoothIcon)));
 
         if (_app.AudioCandidates.Count > 1)
         {
-            var pick = new ToolStripMenuItem("Audífonos principales");
+            var pick = new ToolStripMenuItem(T("Audífonos principales", "Main headphones"));
             foreach (var d in _app.AudioCandidates)
             {
                 var address = d.Address;
@@ -123,12 +125,12 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(Item(_app.RadioOn ? "Apagar el Bluetooth" : "Prender el Bluetooth", () => _ = _app.SetRadioAsync(!_app.RadioOn), !busy));
-        _menu.Items.Add(Item("Agregar un dispositivo", WindowsIntegration.OpenAddDevice));
-        _menu.Items.Add(Item("Enviar o recibir archivos", WindowsIntegration.SendOrReceiveFiles));
-        _menu.Items.Add(Item("Configuración de Bluetooth", WindowsIntegration.OpenBluetoothSettings));
+        _menu.Items.Add(Item(_app.RadioOn ? T("Apagar el Bluetooth", "Turn off Bluetooth") : T("Prender el Bluetooth", "Turn on Bluetooth"), () => _ = _app.SetRadioAsync(!_app.RadioOn), !busy));
+        _menu.Items.Add(Item(T("Agregar un dispositivo", "Add a device"), WindowsIntegration.OpenAddDevice));
+        _menu.Items.Add(Item(T("Enviar o recibir archivos", "Send or receive files"), WindowsIntegration.SendOrReceiveFiles));
+        _menu.Items.Add(Item(T("Configuración de Bluetooth", "Bluetooth settings"), WindowsIntegration.OpenBluetoothSettings));
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(Item("Salir de Earshot", ExitThread));
+        _menu.Items.Add(Item(T("Salir de Earshot", "Quit Earshot"), ExitThread));
     }
 
     private static ToolStripMenuItem Item(string text, Action onClick, bool enabled = true, string? shortcut = null) =>
@@ -155,14 +157,14 @@ internal sealed class TrayApp : ApplicationContext
     {
         string text;
         if (!_app.Loaded) text = "Earshot";
-        else if (_app.State == PhonesState.NotFound) text = "Earshot · sin audífonos emparejados";
+        else if (_app.State == PhonesState.NotFound) text = T("Earshot · sin audífonos emparejados", "Earshot · no headphones paired");
         else
         {
             var state = _app.Busy ?? _app.State switch
             {
-                PhonesState.Connected => "conectados",
-                PhonesState.Blocked => "sin conectar (bloqueados)",
-                _ => "sin conectar",
+                PhonesState.Connected => T("conectados", "connected"),
+                PhonesState.Blocked => T("sin conectar (bloqueados)", "not connected (blocked)"),
+                _ => T("sin conectar", "not connected"),
             };
             text = $"{_app.PhonesName}: {state}";
             if (_app.BatteryLine() is { } battery) text += $"\n{battery}";

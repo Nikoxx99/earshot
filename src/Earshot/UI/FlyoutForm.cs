@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using static Earshot.Core.Lang;
 
 namespace Earshot.UI;
 
@@ -165,7 +166,7 @@ internal sealed class FlyoutForm : Form
         }
         var sw = new Rectangle(w - pad - S(40), y + (headerH - S(20)) / 2, S(40), S(20));
         AddTarget(new Target(Rectangle.Inflate(sw, S(6), S(6)), () => _ = _app.SetRadioAsync(!_app.RadioOn),
-            _app.RadioOn ? "Apagar el Bluetooth" : "Prender el Bluetooth", _app.Busy is null, HoverFill: false));
+            _app.RadioOn ? T("Apagar el Bluetooth", "Turn off Bluetooth") : T("Prender el Bluetooth", "Turn on Bluetooth"),_app.Busy is null, HoverFill: false));
         if (paint) Switch(g, sw, _app.RadioOn, _app.Busy is null);
         y += headerH + S(12);
 
@@ -178,20 +179,20 @@ internal sealed class FlyoutForm : Form
 
         if (!_app.Loaded)
         {
-            if (paint) Txt(g, "Buscando tus dispositivos…", body, _t.TextSecondary, new Rectangle(cx, cy, cw, S(20)));
+            if (paint) Txt(g, T("Buscando tus dispositivos…", "Looking for your devices…"),body, _t.TextSecondary, new Rectangle(cx, cy, cw, S(20)));
             cy += S(20);
         }
         else if (_app.State == PhonesState.NotFound)
         {
             if (paint)
             {
-                Txt(g, "No hay audífonos emparejados", bodyBold, _t.Text, new Rectangle(cx, cy, cw, S(20)));
-                Txt(g, "Emparéjalos una vez desde Windows y Earshot se encarga del resto.", small, _t.TextSecondary, new Rectangle(cx, cy + S(22), cw, S(34)), TextFormatFlags.WordBreak);
+                Txt(g, T("No hay audífonos emparejados", "No headphones paired"), bodyBold, _t.Text, new Rectangle(cx, cy, cw, S(20)));
+                Txt(g, T("Emparéjalos una vez desde Windows y Earshot se encarga del resto.", "Pair them once in Windows and Earshot takes care of the rest."),small, _t.TextSecondary, new Rectangle(cx, cy + S(22), cw, S(34)), TextFormatFlags.WordBreak);
             }
             cy += S(62);
             var add = new Rectangle(cx, cy, S(170), S(32));
             AddTarget(new Target(add, WindowsIntegration.OpenAddDevice));
-            if (paint) Button(g, add, "Agregar dispositivo", primary: true, enabled: true, body);
+            if (paint) Button(g, add, T("Agregar dispositivo", "Add device"),primary: true, enabled: true, body);
             cy += S(32);
         }
         else
@@ -210,15 +211,15 @@ internal sealed class FlyoutForm : Form
             if (ad is not null && (ad.Left is not null || ad.Right is not null || ad.Case is not null))
             {
                 var colW = (cw - S(16)) / 3;
-                BatteryCell(g, paint, new Rectangle(cx, cy, colW, S(48)), "Izquierdo", ad.Left, ad.LeftCharging, small, big, icon12);
-                BatteryCell(g, paint, new Rectangle(cx + colW + S(8), cy, colW, S(48)), "Derecho", ad.Right, ad.RightCharging, small, big, icon12);
-                BatteryCell(g, paint, new Rectangle(cx + (colW + S(8)) * 2, cy, colW, S(48)), "Estuche", ad.Case, ad.CaseCharging, small, big, icon12);
+                BatteryCell(g, paint, new Rectangle(cx, cy, colW, S(48)), T("Izquierdo", "Left"), ad.Left, ad.LeftCharging, small, big, icon12);
+                BatteryCell(g, paint, new Rectangle(cx + colW + S(8), cy, colW, S(48)), T("Derecho", "Right"), ad.Right, ad.RightCharging, small, big, icon12);
+                BatteryCell(g, paint, new Rectangle(cx + (colW + S(8)) * 2, cy, colW, S(48)), T("Estuche", "Case"), ad.Case, ad.CaseCharging, small, big, icon12);
                 cy += S(60);
             }
             else
             {
                 if (paint)
-                    Txt(g, "Abre el estuche o ponte un AirPod cerca del PC para ver la batería.", small, _t.TextSecondary,
+                    Txt(g, T("Abre el estuche o ponte un AirPod cerca del PC para ver la batería.", "Open the case or put an AirPod on near the PC to see the battery."),small, _t.TextSecondary,
                         new Rectangle(cx, cy, cw, S(34)), TextFormatFlags.WordBreak);
                 cy += S(42);
             }
@@ -228,11 +229,11 @@ internal sealed class FlyoutForm : Form
             var main = new Rectangle(cx, cy, mainW, S(32));
             var repair = new Rectangle(cx + mainW + S(8), cy, cw - mainW - S(8), S(32));
             AddTarget(new Target(main, () => _ = _app.ToggleAsync(), HotkeyText.Length > 0 ? HotkeyText : null, !busy && _app.RadioOn));
-            AddTarget(new Target(repair, () => _ = _app.RepairAsync(), "Apaga y prende el Bluetooth y vuelve a conectar, en un paso", !busy && _app.RadioOn));
+            AddTarget(new Target(repair, () => _ = _app.RepairAsync(), T("Apaga y prende el Bluetooth y vuelve a conectar, en un paso", "Turns Bluetooth off and on and reconnects, in one step"),!busy && _app.RadioOn));
             if (paint)
             {
-                Button(g, main, connected ? "Desconectar" : "Conectar", primary: !connected, enabled: !busy && _app.RadioOn, body);
-                Button(g, repair, "Reparar", primary: false, enabled: !busy && _app.RadioOn, body, Glyphs.Sync, icon12);
+                Button(g, main, connected ? T("Desconectar", "Disconnect") : T("Conectar", "Connect"), primary: !connected, enabled: !busy && _app.RadioOn, body);
+                Button(g, repair, T("Reparar", "Repair"),primary: false, enabled: !busy && _app.RadioOn, body, Glyphs.Sync, icon12);
             }
             cy += S(32);
         }
@@ -243,18 +244,18 @@ internal sealed class FlyoutForm : Form
         // Other devices
         if (_app.Others.Count > 0)
         {
-            if (paint) Txt(g, "Otros dispositivos", caption, _t.TextSecondary, new Rectangle(pad + S(4), y, w, S(18)));
+            if (paint) Txt(g, T("Otros dispositivos", "Other devices"),caption, _t.TextSecondary, new Rectangle(pad + S(4), y, w, S(18)));
             y += S(24);
             foreach (var d in _app.Others.Take(6))
             {
                 var row = new Rectangle(pad, y, w - pad * 2, S(36));
-                AddTarget(new Target(row, WindowsIntegration.OpenBluetoothSettings, "Abrir la configuración de Bluetooth"));
+                AddTarget(new Target(row, WindowsIntegration.OpenBluetoothSettings, T("Abrir la configuración de Bluetooth", "Open Bluetooth settings")));
                 if (paint)
                 {
                     HoverBg(g, row);
                     Txt(g, DeviceGlyph(d), icon16, _t.TextSecondary, new Rectangle(row.X + S(8), row.Y, S(24), row.Height), TextFormatFlags.VerticalCenter);
                     Txt(g, d.Name, body, _t.Text, new Rectangle(row.X + S(40), row.Y, row.Width - S(140), row.Height), TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                    Txt(g, d.Connected ? "Conectado" : "Desconectado", small, d.Connected ? _t.Accent : _t.TextSecondary,
+                    Txt(g, d.Connected ? T("Conectado", "Connected") : T("Desconectado", "Not connected"),small, d.Connected ? _t.Accent : _t.TextSecondary,
                         new Rectangle(row.Right - S(108), row.Y, S(100), row.Height), TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
                 }
                 y += S(36);
@@ -268,7 +269,7 @@ internal sealed class FlyoutForm : Form
         if (paint)
         {
             HoverBg(g, optHeader);
-            Txt(g, "Opciones", caption, _t.TextSecondary, new Rectangle(optHeader.X + S(4), optHeader.Y, S(200), optHeader.Height), TextFormatFlags.VerticalCenter);
+            Txt(g, T("Opciones", "Options"),caption, _t.TextSecondary, new Rectangle(optHeader.X + S(4), optHeader.Y, S(200), optHeader.Height), TextFormatFlags.VerticalCenter);
             Txt(g, _optionsOpen ? Glyphs.ChevronUp : Glyphs.ChevronDown, icon12, _t.TextSecondary,
                 new Rectangle(optHeader.Right - S(28), optHeader.Y, S(20), optHeader.Height), TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
         }
@@ -276,19 +277,25 @@ internal sealed class FlyoutForm : Form
         if (_optionsOpen)
         {
             var s = _app.Settings;
-            y = Option(g, paint, y, "Conectar solo cuando yo lo pida", "Así Windows ya no se los quita al iPhone",
+            y = Option(g, paint, y, T("Conectar solo cuando yo lo pida", "Connect only when I ask"),
+                T("Así Windows ya no se los quita al iPhone", "So Windows stops taking them from your iPhone"),
                 s.ManualConnectOnly, () => _app.SetManualConnectOnly(!s.ManualConnectOnly), body, small);
-            y = Option(g, paint, y, "Reconectar si se caen", "Por ejemplo, al sacar el otro AirPod del estuche",
+            y = Option(g, paint, y, T("Reconectar si se caen", "Reconnect if they drop"),
+                T("Por ejemplo, al sacar el otro AirPod del estuche", "For example, when you take the other AirPod out"),
                 s.AutoReconnect, () => _app.SetAutoReconnect(!s.AutoReconnect), body, small);
-            y = Option(g, paint, y, "Pausar al quitarte un AirPod", "Y sigue cuando te lo vuelves a poner",
+            y = Option(g, paint, y, T("Pausar al quitarte un AirPod", "Pause when I take one out"),
+                T("Y sigue cuando te lo vuelves a poner", "And resume when you put it back"),
                 s.PauseOnEarRemoval, () => _app.SetPauseOnEarRemoval(!s.PauseOnEarRemoval), body, small);
-            y = Option(g, paint, y, "Audio siempre en alta calidad", "Apaga el micrófono de los audífonos en este PC",
+            y = Option(g, paint, y, T("Audio siempre en alta calidad", "Always high-quality audio"),
+                T("Apaga el micrófono de los audífonos en este PC", "Turns off the headphones' mic on this PC"),
                 s.HighQualityOnly, () => _app.SetHighQualityOnly(!s.HighQualityOnly), body, small);
-            y = Option(g, paint, y, "Avisar con batería baja", "Cuando a un AirPod le quede 20 % o menos",
+            y = Option(g, paint, y, T("Avisar con batería baja", "Low battery alerts"),
+                T($"Cuando a un AirPod le quede {Pct(20)} o menos", $"When an AirPod has {Pct(20)} or less"),
                 s.LowBatteryAlerts, () => _app.SetLowBatteryAlerts(!s.LowBatteryAlerts), body, small);
-            y = Option(g, paint, y, "Iniciar con Windows", null,
+            y = Option(g, paint, y, T("Iniciar con Windows", "Start with Windows"), null,
                 s.StartWithWindows, () => _app.SetStartWithWindows(!s.StartWithWindows), body, small);
-            y = Option(g, paint, y, "Ocultar el ícono de Bluetooth de Windows", "Earshot lo reemplaza en la bandeja",
+            y = Option(g, paint, y, T("Ocultar el ícono de Bluetooth de Windows", "Hide the Windows Bluetooth icon"),
+                T("Earshot lo reemplaza en la bandeja", "Earshot replaces it in the tray"),
                 s.HideWindowsBluetoothIcon, () => _app.SetHideWindowsIcon(!s.HideWindowsBluetoothIcon), body, small);
         }
 
@@ -301,9 +308,9 @@ internal sealed class FlyoutForm : Form
         var addBtn = new Rectangle(pad - S(6), fy, S(36), S(32));
         var setBtn = new Rectangle(addBtn.Right + S(2), fy, S(36), S(32));
         var sndBtn = new Rectangle(setBtn.Right + S(2), fy, S(36), S(32));
-        AddTarget(new Target(addBtn, () => { HideFlyout(); WindowsIntegration.OpenAddDevice(); }, "Agregar un dispositivo"));
-        AddTarget(new Target(setBtn, () => { HideFlyout(); WindowsIntegration.OpenBluetoothSettings(); }, "Configuración de Bluetooth"));
-        AddTarget(new Target(sndBtn, () => { HideFlyout(); WindowsIntegration.OpenSoundSettings(); }, "Configuración de sonido"));
+        AddTarget(new Target(addBtn, () => { HideFlyout(); WindowsIntegration.OpenAddDevice(); }, T("Agregar un dispositivo", "Add a device")));
+        AddTarget(new Target(setBtn, () => { HideFlyout(); WindowsIntegration.OpenBluetoothSettings(); }, T("Configuración de Bluetooth", "Bluetooth settings")));
+        AddTarget(new Target(sndBtn, () => { HideFlyout(); WindowsIntegration.OpenSoundSettings(); }, T("Configuración de sonido", "Sound settings")));
         if (paint)
         {
             foreach (var (r, glyph) in new[] { (addBtn, Glyphs.Add), (setBtn, Glyphs.Settings), (sndBtn, Glyphs.Sound) })
@@ -319,12 +326,12 @@ internal sealed class FlyoutForm : Form
     private (string, Color) StatusText()
     {
         if (_app.Busy is { } busy) return (busy, _t.Accent);
-        if (!_app.RadioOn) return ("El Bluetooth está apagado", _t.TextSecondary);
+        if (!_app.RadioOn) return (T("El Bluetooth está apagado", "Bluetooth is off"), _t.TextSecondary);
         return _app.State switch
         {
-            PhonesState.Connected => ("Conectados a este PC", _t.Success),
-            PhonesState.Blocked => ("Sin conectar · Windows no los conecta solo", _t.TextSecondary),
-            _ => ("Sin conectar a este PC", _t.TextSecondary),
+            PhonesState.Connected => (T("Conectados a este PC", "Connected to this PC"), _t.Success),
+            PhonesState.Blocked => (T("Sin conectar · Windows no los conecta solo", "Not connected · Windows won't auto-connect"), _t.TextSecondary),
+            _ => (T("Sin conectar a este PC", "Not connected to this PC"), _t.TextSecondary),
         };
     }
 
@@ -332,7 +339,7 @@ internal sealed class FlyoutForm : Form
     {
         if (!paint) return;
         Txt(g, label, small, _t.TextSecondary, new Rectangle(r.X, r.Y, r.Width, S(16)));
-        var value = level is { } l ? $"{l} %" : "—";
+        var value = level is { } l ? Pct(l) : "—";
         var color = level is <= 20 ? _t.Danger : _t.Text;
         Txt(g, value, big, level is null ? _t.TextDisabled : color, new Rectangle(r.X, r.Y + S(16), r.Width, S(24)), TextFormatFlags.EndEllipsis);
         if (charging)

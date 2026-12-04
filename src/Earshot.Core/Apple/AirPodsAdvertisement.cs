@@ -37,10 +37,10 @@ public sealed record AirPodsAdvertisement
     public string ModelName => Model switch
     {
         0x0220 => "AirPods",
-        0x0F20 => "AirPods (2.ª gen.)",
-        0x1320 => "AirPods (3.ª gen.)",
+        0x0F20 => Lang.T("AirPods (2.ª gen.)", "AirPods (2nd gen)"),
+        0x1320 => Lang.T("AirPods (3.ª gen.)", "AirPods (3rd gen)"),
         0x1920 => "AirPods 4",
-        0x1B20 => "AirPods 4 con ANC",
+        0x1B20 => Lang.T("AirPods 4 con ANC", "AirPods 4 with ANC"),
         0x0E20 => "AirPods Pro",
         0x1420 => "AirPods Pro 2",
         0x2420 => "AirPods Pro 2 (USB-C)",

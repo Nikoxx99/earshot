@@ -3,6 +3,7 @@ using Earshot.Core.Apple;
 using Earshot.Core.Bluetooth;
 using Earshot.Core.Media;
 using Microsoft.Win32;
+using static Earshot.Core.Lang;
 
 namespace Earshot;
 
@@ -32,7 +33,7 @@ public sealed class AppController : IDisposable
 
     public Settings Settings { get; }
     public PhonesState State { get; private set; } = PhonesState.NotFound;
-    public string PhonesName { get; private set; } = "Audífonos";
+    public string PhonesName { get; private set; } = T("Audífonos", "Headphones");
     public string? Busy { get; private set; }
     public bool RadioOn { get; private set; } = true;
     public AirPodsAdvertisement? Battery => _scanner.Latest;
@@ -86,16 +87,17 @@ public sealed class AppController : IDisposable
     {
         if (_phones is null || Busy is not null) return;
         var phones = _phones;
-        var result = await RunBusyAsync(State == PhonesState.Blocked ? "Preparando el audio…" : "Conectando…",
+        var result = await RunBusyAsync(State == PhonesState.Blocked ? T("Preparando el audio…", "Getting audio ready…") : T("Conectando…", "Connecting…"),
             () => phones.ConnectAsync(includeVoice: !Settings.HighQualityOnly));
         switch (result)
         {
             case HeadphonesResult.TimedOut:
-                Notify?.Invoke("No se pudieron conectar",
-                    $"Revisa que {PhonesName} estén fuera del estuche y cerca. Si siguen fallando, usa Reparar.", null);
+                Notify?.Invoke(T("No se pudieron conectar", "Couldn't connect"),
+                    T($"Revisa que {PhonesName} estén fuera del estuche y cerca. Si siguen fallando, usa Reparar.",
+                      $"Make sure {PhonesName} are out of the case and close by. If it keeps failing, use Repair."), null);
                 break;
             case HeadphonesResult.BluetoothOff:
-                Notify?.Invoke("El Bluetooth está apagado", "Préndelo para conectar tus audífonos.", null);
+                Notify?.Invoke(T("El Bluetooth está apagado", "Bluetooth is off"), T("Préndelo para conectar tus audífonos.", "Turn it on to connect your headphones."), null);
                 break;
         }
     }
@@ -106,7 +108,7 @@ public sealed class AppController : IDisposable
         var phones = _phones;
         _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(30);
         _blockTimer.Stop();
-        await RunBusyAsync("Desconectando…", () => phones.DisconnectAsync(block: Settings.ManualConnectOnly));
+        await RunBusyAsync(T("Desconectando…", "Disconnecting…"),() => phones.DisconnectAsync(block: Settings.ManualConnectOnly));
     }
 
     public async Task RepairAsync()
@@ -114,16 +116,17 @@ public sealed class AppController : IDisposable
         if (_phones is null || Busy is not null) return;
         var phones = _phones;
         _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(60);
-        var result = await RunBusyAsync("Reiniciando el Bluetooth…", () => phones.RepairAsync(includeVoice: !Settings.HighQualityOnly));
+        var result = await RunBusyAsync(T("Reiniciando el Bluetooth…", "Restarting Bluetooth…"), () => phones.RepairAsync(includeVoice: !Settings.HighQualityOnly));
         if (result != HeadphonesResult.Connected && result != HeadphonesResult.AlreadyConnected)
-            Notify?.Invoke("Reparar no bastó", "Saca los dos AirPods del estuche, acércalos al PC e inténtalo otra vez.", null);
+            Notify?.Invoke(T("Reparar no bastó", "Repair didn't fix it"),
+                T("Saca los dos AirPods del estuche, acércalos al PC e inténtalo otra vez.", "Take both AirPods out of the case, bring them close to the PC and try again."), null);
     }
 
     public async Task SetRadioAsync(bool on)
     {
         if (Busy is not null) return;
         _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(20);
-        await RunBusyAsync(on ? "Prendiendo el Bluetooth…" : "Apagando el Bluetooth…", async () =>
+        await RunBusyAsync(on ? T("Prendiendo el Bluetooth…", "Turning Bluetooth on…") : T("Apagando el Bluetooth…", "Turning Bluetooth off…"), async () =>
         {
             await BluetoothRadio.SetAsync(on);
             await Task.Delay(1500);
@@ -148,7 +151,7 @@ public sealed class AppController : IDisposable
         Settings.Save();
         if (value && State == PhonesState.Disconnected) _ = BlockIfIdleAsync();
         if (!value && State == PhonesState.Blocked && _phones is { } phones)
-            _ = RunBusyAsync("Devolviendo el control a Windows…", () =>
+            _ = RunBusyAsync(T("Devolviendo el control a Windows…", "Handing control back to Windows…"), () =>
             {
                 phones.Unblock(includeVoice: !Settings.HighQualityOnly);
                 return Task.FromResult(HeadphonesResult.Disconnected);
@@ -169,7 +172,7 @@ public sealed class AppController : IDisposable
         if (_phones is { } phones && State is PhonesState.Connected or PhonesState.Disconnected)
         {
             _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(30);
-            _ = RunBusyAsync(value ? "Apagando el micrófono…" : "Prendiendo el micrófono…", () =>
+            _ = RunBusyAsync(value ? T("Apagando el micrófono…", "Turning the mic off…") : T("Prendiendo el micrófono…", "Turning the mic on…"), () =>
             {
                 phones.SetVoice(!value);
                 return Task.FromResult(HeadphonesResult.Connected);
@@ -315,7 +318,7 @@ public sealed class AppController : IDisposable
             _blockTimer.Stop();
             _lowBatteryWarned = false;
             if (from is PhonesState.Disconnected or PhonesState.Blocked && Busy is null)
-                Notify?.Invoke($"{PhonesName} conectados", BatteryLine() ?? "Listos en este PC.", null);
+                Notify?.Invoke(T($"{PhonesName} conectados", $"{PhonesName} connected"), BatteryLine() ?? T("Listos en este PC.", "Ready on this PC."), null);
             return;
         }
 
@@ -338,17 +341,17 @@ public sealed class AppController : IDisposable
         var wearing = ad is null || ad.PodsInEar > 0;
         if (Settings.AutoReconnect && caseActivity && wearing && _phones is { } phones)
         {
-            var result = await RunBusyAsync("Reconectando…", () => phones.ConnectAsync(includeVoice: !Settings.HighQualityOnly));
+            var result = await RunBusyAsync(T("Reconectando…", "Reconnecting…"), () => phones.ConnectAsync(includeVoice: !Settings.HighQualityOnly));
             if (result is HeadphonesResult.Connected or HeadphonesResult.AlreadyConnected) return;
             if (DateTime.UtcNow - _lastAutoRepair > TimeSpan.FromMinutes(2))
             {
                 _lastAutoRepair = DateTime.UtcNow;
                 _ignoreDropsUntil = DateTime.UtcNow.AddSeconds(60);
-                result = await RunBusyAsync("Reiniciando el Bluetooth…", () => phones.RepairAsync(includeVoice: !Settings.HighQualityOnly));
+                result = await RunBusyAsync(T("Reiniciando el Bluetooth…", "Restarting Bluetooth…"), () => phones.RepairAsync(includeVoice: !Settings.HighQualityOnly));
                 if (result is HeadphonesResult.Connected or HeadphonesResult.AlreadyConnected) return;
             }
         }
-        Notify?.Invoke($"{PhonesName} se desconectaron", "Haz clic para volver a conectarlos.", () => _ = ConnectAsync());
+        Notify?.Invoke(T($"{PhonesName} se desconectaron", $"{PhonesName} disconnected"), T("Haz clic para volver a conectarlos.", "Click to reconnect them."), () => _ = ConnectAsync());
         ScheduleBlock();
     }
 
@@ -364,7 +367,7 @@ public sealed class AppController : IDisposable
         if (!Settings.ManualConnectOnly || _phones is not { } phones || Busy is not null) return;
         await RefreshAsync();
         if (State != PhonesState.Disconnected) return;
-        await RunBusyAsync("Bloqueando la conexión automática…", () =>
+        await RunBusyAsync(T("Bloqueando la conexión automática…", "Blocking auto-connect…"), () =>
         {
             phones.Block();
             return Task.FromResult(HeadphonesResult.Disconnected);
@@ -404,7 +407,7 @@ public sealed class AppController : IDisposable
         if (min <= 20 && !_lowBatteryWarned)
         {
             _lowBatteryWarned = true;
-            Notify?.Invoke("Batería baja", $"A tus AirPods les queda {min} %. {BatteryLine()}", null);
+            Notify?.Invoke(T("Batería baja", "Low battery"), T($"A tus AirPods les queda {Pct(min)}. {BatteryLine()}", $"Your AirPods are at {Pct(min)}. {BatteryLine()}"), null);
         }
         else if (min >= 30) _lowBatteryWarned = false;
     }
@@ -414,9 +417,9 @@ public sealed class AppController : IDisposable
         var ad = Battery;
         if (ad is null) return null;
         var parts = new List<string>();
-        if (ad.Left is { } l) parts.Add($"Izq. {l} %");
-        if (ad.Right is { } r) parts.Add($"Der. {r} %");
-        if (ad.Case is { } c) parts.Add($"Estuche {c} %");
+        if (ad.Left is { } l) parts.Add($"{T("Izq.", "L")} {Pct(l)}");
+        if (ad.Right is { } r) parts.Add($"{T("Der.", "R")} {Pct(r)}");
+        if (ad.Case is { } c) parts.Add($"{T("Estuche", "Case")} {Pct(c)}");
         return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
@@ -430,7 +433,7 @@ public sealed class AppController : IDisposable
         }
         catch (Exception ex)
         {
-            if (!quiet) Notify?.Invoke("Algo falló", ex.Message, null);
+            if (!quiet) Notify?.Invoke(T("Algo falló", "Something went wrong"), ex.Message, null);
             return HeadphonesResult.TimedOut;
         }
         finally
