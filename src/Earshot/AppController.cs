@@ -370,10 +370,10 @@ public sealed class AppController : IDisposable
     {
         if (to == PhonesState.Connected)
         {
+            // No notification: taking them out of the case and hearing the chime is confirmation
+            // enough, and the tray icon already shows the battery.
             _blockTimer.Stop();
             _lowBatteryWarned = false;
-            if (from is PhonesState.Disconnected or PhonesState.Blocked && Busy is null)
-                Notify?.Invoke(T($"{PhonesName} conectados", $"{PhonesName} connected"), BatteryLine() ?? T("Listos en este PC.", "Ready on this PC."), null);
             return;
         }
 
@@ -388,6 +388,8 @@ public sealed class AppController : IDisposable
     /// The link dropped and nobody asked for it. If the case or pods just changed state (you took the
     /// other AirPod out), it is the Windows bug: reconnect. Otherwise another device (your iPhone)
     /// probably took them, so let them go and block Windows from grabbing them back.
+    /// Most drops are on purpose (back in the case, headphones switched off), so a notification only
+    /// appears when the AirPods are still in your ears a moment later and nothing brought them back.
     /// </summary>
     private async Task HandleDropAsync()
     {
@@ -406,9 +408,19 @@ public sealed class AppController : IDisposable
                 if (result is HeadphonesResult.Connected or HeadphonesResult.AlreadyConnected) return;
             }
         }
-        Notify?.Invoke(T($"{PhonesName} se desconectaron", $"{PhonesName} disconnected"), T("Haz clic para volver a conectarlos.", "Click to reconnect them."), () => _ = ConnectAsync());
         ScheduleBlock();
+
+        // Give BLE a moment to report the pods back in the case and Windows to reconnect on its own.
+        await Task.Delay(4000);
+        if (State != PhonesState.Disconnected || Busy is not null || !StillInEars(_scanner.Latest)) return;
+        Notify?.Invoke(T($"{PhonesName} se desconectaron", $"{PhonesName} disconnected"),
+            T("Siguen en tus oídos. Haz clic para traerlos de vuelta a este PC.", "They're still in your ears. Click to bring them back to this PC."),
+            () => _ = ConnectAsync());
     }
+
+    /// <summary>Fresh BLE data says at least one AirPod is in an ear and none is charging in the case.</summary>
+    private static bool StillInEars(AirPodsAdvertisement? ad) =>
+        ad is { PodsInEar: > 0, LeftCharging: false, RightCharging: false };
 
     private void ScheduleBlock()
     {

@@ -1,6 +1,9 @@
 Earshot makes AirPods and other Bluetooth headphones behave on Windows 10 and 11.
 
-**New in 0.3.0:**
+**New in 0.3.1:**
+- Quieter: no notification when you put the AirPods back in the case or when they connect. Earshot only speaks up if they drop while still in your ears.
+
+**In 0.3.0:**
 - Battery like on the iPhone: a drawing of each AirPod and the case, a ring per part and a bolt while it charges.
 - Smoother panel: it slides in, rings fill, switches slide, and a spinner shows while an action runs.
 - No more flicker: buttons keep their state during an action, and the panel keeps its size when battery data comes and goes.
