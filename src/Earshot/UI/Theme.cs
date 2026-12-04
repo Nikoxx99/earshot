@@ -20,6 +20,9 @@ internal sealed class Theme
     public Color Success { get; }
     public Color Warning { get; }
     public Color Danger { get; }
+    /// <summary>Battery ring fill (Apple's system green).</summary>
+    public Color BatteryOk { get; }
+    public Color BatteryLow { get; }
 
     public static string IconFont { get; } = Installed("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
     public static string TextFont { get; } = Installed("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
@@ -54,6 +57,8 @@ internal sealed class Theme
             Success = Color.FromArgb(0x6C, 0xCB, 0x5F);
             Warning = Color.FromArgb(0xFC, 0xE1, 0x00);
             Danger = Color.FromArgb(0xFF, 0x99, 0xA4);
+            BatteryOk = Color.FromArgb(0x30, 0xD1, 0x58);
+            BatteryLow = Color.FromArgb(0xFF, 0x45, 0x3A);
         }
         else
         {
@@ -67,6 +72,8 @@ internal sealed class Theme
             Success = Color.FromArgb(0x0F, 0x7B, 0x0F);
             Warning = Color.FromArgb(0x9D, 0x5D, 0x00);
             Danger = Color.FromArgb(0xC4, 0x2B, 0x1C);
+            BatteryOk = Color.FromArgb(0x24, 0xA1, 0x48);
+            BatteryLow = Color.FromArgb(0xE5, 0x2E, 0x24);
         }
     }
 

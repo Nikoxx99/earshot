@@ -1,4 +1,4 @@
-using Earshot.UI;
+﻿using Earshot.UI;
 using Microsoft.Win32;
 using static Earshot.Core.Lang;
 
@@ -94,13 +94,13 @@ internal sealed class TrayApp : ApplicationContext
         var s = _app.Settings;
         var busy = _app.Busy is not null;
 
-        if (_app.State != PhonesState.NotFound)
+        if (_app.ShownState != PhonesState.NotFound)
         {
             var header = new ToolStripMenuItem(_app.PhonesName) { Enabled = false };
             _menu.Items.Add(header);
             if (_app.BatteryLine() is { } battery)
                 _menu.Items.Add(new ToolStripMenuItem(battery) { Enabled = false });
-            _menu.Items.Add(Item(_app.State == PhonesState.Connected ? T("Desconectar", "Disconnect") : T("Conectar", "Connect"), () => _ = _app.ToggleAsync(), !busy, "Ctrl+Alt+A"));
+            _menu.Items.Add(Item(_app.ShownState == PhonesState.Connected ? T("Desconectar", "Disconnect") : T("Conectar", "Connect"), () => _ = _app.ToggleAsync(), !busy, "Ctrl+Alt+A"));
             _menu.Items.Add(Item(T("Reparar conexión", "Repair connection"), () => _ = _app.RepairAsync(), !busy));
             _menu.Items.Add(new ToolStripSeparator());
         }
@@ -142,7 +142,7 @@ internal sealed class TrayApp : ApplicationContext
     private void UpdateIcon()
     {
         var ad = _app.Battery;
-        var key = $"{_app.State}|{_app.Busy is null}|{_app.RadioOn}|{ad?.Left}|{ad?.Right}|{Theme.IsSystemDark()}";
+        var key = $"{_app.ShownState}|{_app.Busy is null}|{_app.RadioOn}|{ad?.Left}|{ad?.Right}|{Theme.IsSystemDark()}";
         var tooltip = Tooltip();
         if (_icon.Text != tooltip) _icon.Text = tooltip;
         if (key == _iconKey) return;
@@ -157,10 +157,10 @@ internal sealed class TrayApp : ApplicationContext
     {
         string text;
         if (!_app.Loaded) text = "Earshot";
-        else if (_app.State == PhonesState.NotFound) text = T("Earshot · sin audífonos emparejados", "Earshot · no headphones paired");
+        else if (_app.ShownState == PhonesState.NotFound) text = T("Earshot · sin audífonos emparejados", "Earshot · no headphones paired");
         else
         {
-            var state = _app.Busy ?? _app.State switch
+            var state = _app.Busy ?? _app.ShownState switch
             {
                 PhonesState.Connected => T("conectados", "connected"),
                 PhonesState.Blocked => T("sin conectar (bloqueados)", "not connected (blocked)"),
