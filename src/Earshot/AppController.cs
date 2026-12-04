@@ -1,4 +1,4 @@
-using Earshot.Core;
+﻿using Earshot.Core;
 using Earshot.Core.Apple;
 using Earshot.Core.Bluetooth;
 using Earshot.Core.Media;
@@ -10,6 +10,9 @@ namespace Earshot;
 public enum PhonesState { NotFound, Disconnected, Blocked, Connected }
 
 public sealed record OtherDevice(string Name, bool Connected, ulong? ClassicAddress, bool IsAudio);
+
+/// <summary>Battery as shown: each part keeps its last reading for a while so the UI doesn't flicker.</summary>
+public sealed record BatteryReading(int? Left, int? Right, int? Case, bool LeftCharging, bool RightCharging, bool CaseCharging);
 
 /// <summary>
 /// Everything Earshot does, independent of how it is drawn. Lives on the UI thread; background
@@ -35,8 +38,46 @@ public sealed class AppController : IDisposable
     public PhonesState State { get; private set; } = PhonesState.NotFound;
     public string PhonesName { get; private set; } = T("Audífonos", "Headphones");
     public string? Busy { get; private set; }
+
+    /// <summary>
+    /// State to draw. While an action runs, Windows reports drops and reconnects along the way;
+    /// showing them would make the buttons flicker, so the UI keeps the state from before the action.
+    /// </summary>
+    public PhonesState ShownState => Busy is null ? State : _busyState;
+    private PhonesState _busyState;
+
+    /// <summary>The main headphones are Apple's, so the BLE battery row applies.</summary>
+    public bool PhonesAreApple { get; private set; }
+
     public bool RadioOn { get; private set; } = true;
-    public AirPodsAdvertisement? Battery => _scanner.Latest;
+
+    // Last reading of left, right and case. An advertisement often omits one part (a pod in the
+    // closed case, the other bud broadcasting), so each part keeps its value for a while.
+    private readonly (int? Level, bool Charging, DateTime At)[] _parts = new (int?, bool, DateTime)[3];
+    private static readonly TimeSpan BatteryHold = TimeSpan.FromSeconds(40);
+
+    public BatteryReading? Battery
+    {
+        get
+        {
+            var now = DateTime.UtcNow;
+            (int?, bool) Part(int i) => _parts[i].Level is not null && now - _parts[i].At < BatteryHold
+                ? (_parts[i].Level, _parts[i].Charging)
+                : (null, false);
+            var (l, lc) = Part(0);
+            var (r, rc) = Part(1);
+            var (c, cc) = Part(2);
+            return l is null && r is null && c is null ? null : new BatteryReading(l, r, c, lc, rc, cc);
+        }
+    }
+
+    private void RememberBattery(AirPodsAdvertisement ad)
+    {
+        var now = DateTime.UtcNow;
+        if (ad.Left is { } l) _parts[0] = (l, ad.LeftCharging, now);
+        if (ad.Right is { } r) _parts[1] = (r, ad.RightCharging, now);
+        if (ad.Case is { } c) _parts[2] = (c, ad.CaseCharging, now);
+    }
     public IReadOnlyList<OtherDevice> Others { get; private set; } = [];
     public IReadOnlyList<PairedDevice> AudioCandidates { get; private set; } = [];
     public ulong? PhonesAddress => _phones?.Address;
@@ -64,7 +105,13 @@ public sealed class AppController : IDisposable
         catch { /* no audio service: polling still works */ }
 
         _scanner.StateChanged += (prev, now) => _ui.Post(_ => OnPodsChanged(prev, now), null);
-        _scanner.Received += _ => _ui.Post(_ => Changed?.Invoke(), null);
+        _scanner.Received += ad => _ui.Post(_ =>
+        {
+            // Advertisements arrive several times a second; redraw only when what is shown changes.
+            var before = Battery;
+            RememberBattery(ad);
+            if (Battery != before) Changed?.Invoke();
+        }, null);
 
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionEnding += OnSessionEnding;
@@ -259,10 +306,12 @@ public sealed class AppController : IDisposable
             if (_phones?.Address != main)
             {
                 _phones = new HeadphonesController(main);
+                Array.Clear(_parts);
                 ConfigureScannerFor(main);
             }
             var paired = s.Paired.First(p => p.Address == main);
             PhonesName = paired.Name;
+            PhonesAreApple = paired.LooksLikeAirPods || IsAppleAudio(s.Audio, main);
             var audio = s.Audio.FirstOrDefault(a => a.Address == main);
             if (paired.LooksLikeAirPods) LearnAppleModel(main, audio);
             State =audio?.Connected == true ? PhonesState.Connected
@@ -272,6 +321,7 @@ public sealed class AppController : IDisposable
         else
         {
             _phones = null;
+            PhonesAreApple = false;
             State = PhonesState.NotFound;
         }
 
@@ -284,6 +334,11 @@ public sealed class AppController : IDisposable
         if (previous != State) OnStateTransition(previous, State);
         Changed?.Invoke();
     }
+
+    /// <summary>Apple's Bluetooth vendor id appears in the audio driver id even when the name was changed.</summary>
+    private static bool IsAppleAudio(IReadOnlyList<BtAudioDevice> audio, ulong address) =>
+        audio.FirstOrDefault(a => a.Address == address)?.FilterIds
+            .Any(f => f.Contains("vid&0001004c", StringComparison.OrdinalIgnoreCase)) == true;
 
     private void ConfigureScannerFor(ulong address)
     {
@@ -425,6 +480,7 @@ public sealed class AppController : IDisposable
 
     private async Task<HeadphonesResult> RunBusyAsync(string label, Func<Task<HeadphonesResult>> work, bool quiet = false)
     {
+        if (Busy is null) _busyState = State;
         Busy = label;
         Changed?.Invoke();
         try
@@ -438,9 +494,18 @@ public sealed class AppController : IDisposable
         }
         finally
         {
+            // Read the real state before dropping the busy label, so the old state never flashes.
+            await RefreshNowAsync();
             Busy = null;
-            await RefreshAsync();
+            Changed?.Invoke();
         }
+    }
+
+    /// <summary>Refresh even if a refresh is already running (waits for it instead of queueing).</summary>
+    private async Task RefreshNowAsync()
+    {
+        for (var i = 0; _refreshing && i < 200; i++) await Task.Delay(50);
+        await RefreshAsync();
     }
 
     // ---------- Sleep and shutdown: the moments Windows would steal them from the iPhone ----------

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dev tool: renders the real flyout with sample data for the README, and the battery row in every state.
+       From this folder: dotnet run -c Release, followed by the arguments
+       "readme ../../docs ../../src/Earshot/Assets/earshot.ico" or "battery <out.png>". -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Earshot\Earshot.csproj" />
+  </ItemGroup>
+</Project>

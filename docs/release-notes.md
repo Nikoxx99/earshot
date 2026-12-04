@@ -1,7 +1,11 @@
 Earshot makes AirPods and other Bluetooth headphones behave on Windows 10 and 11.
 
-**New in 0.2.0:** the interface is now in English too. It follows your Windows display language (Spanish or English).
+**New in 0.3.0:**
+- Battery like on the iPhone: a drawing of each AirPod and the case, a ring per part and a bolt while it charges.
+- Smoother panel: it slides in, rings fill, switches slide, and a spinner shows while an action runs.
+- No more flicker: buttons keep their state during an action, and the panel keeps its size when battery data comes and goes.
 
+**What Earshot does:**
 - Connect only when you ask: Windows stops auto-connecting and stealing your AirPods from the iPhone.
 - Reconnects when AirPods drop after you take the second one out of the case.
 - AirPods battery (left, right, case) in the tray, with a low battery alert.

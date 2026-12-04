@@ -1,4 +1,4 @@
-using System.Drawing.Drawing2D;
+﻿using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 
@@ -18,8 +18,8 @@ internal static class TrayIconRenderer
 
             var dark = Theme.IsSystemDark();
             var fg = dark ? Color.White : Color.Black;
-            var glyph = app.State == PhonesState.NotFound ? Glyphs.Bluetooth : Glyphs.Headphones;
-            var alpha = !app.RadioOn ? 110 : app.State == PhonesState.Connected ? 255 : 215;
+            var glyph = app.ShownState == PhonesState.NotFound ? Glyphs.Bluetooth : Glyphs.Headphones;
+            var alpha = !app.RadioOn ? 110 : app.ShownState == PhonesState.Connected ? 255 : 215;
 
             // Fluent icon glyphs are drawn on a 1em grid: an em of `size` pixels fills the icon.
             using var font = new Font(Theme.IconFont, size, GraphicsUnit.Pixel);
@@ -37,7 +37,7 @@ internal static class TrayIconRenderer
 
             Color? dot = null;
             if (app.Busy is not null) dot = Color.FromArgb(0x4C, 0xC2, 0xFF);
-            else if (app.State == PhonesState.Connected)
+            else if (app.ShownState == PhonesState.Connected)
             {
                 var ad = app.Battery;
                 var level = new[] { ad?.Left, ad?.Right }.OfType<int>().DefaultIfEmpty(-1).Min();
