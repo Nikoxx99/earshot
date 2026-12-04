@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Earshot.Core.Bluetooth;
+using static Earshot.Core.Lang;
 
 namespace Earshot.Core;
 
@@ -55,12 +56,12 @@ public sealed class HeadphonesController(ulong address)
 
         if (IsBlocked)
         {
-            Say("Activando el audio de los audífonos en Windows…");
+            Say(T("Activando el audio de los audífonos en Windows…", "Turning on the headphones' audio in Windows…"));
             Unblock(includeVoice);
             // Windows installs the audio driver again; the music endpoint shows up a few seconds later.
             if (!await WaitAsync(() => HasMusicEndpoint(AudioDevice), TimeSpan.FromSeconds(45), ct))
             {
-                Say("Windows no creó la salida de audio a tiempo.");
+                Say(T("Windows no creó la salida de audio a tiempo.", "Windows didn't create the audio output in time."));
                 return HeadphonesResult.TimedOut;
             }
             // Enabling the profile often connects by itself.
@@ -72,7 +73,7 @@ public sealed class HeadphonesController(ulong address)
         {
             var device = AudioDevice;
             if (device is null) break;
-            Say(attempt == 1 ? "Conectando…" : $"Reintentando ({attempt}/3)…");
+            Say(attempt == 1 ? T("Conectando…", "Connecting…") : T($"Reintentando ({attempt}/3)…", $"Retrying ({attempt}/3)…"));
             BluetoothAudio.Reconnect(device);
             if (await WaitAsync(() => IsConnected, TimeSpan.FromSeconds(6), ct))
                 return HeadphonesResult.Connected;
@@ -87,7 +88,7 @@ public sealed class HeadphonesController(ulong address)
         var wasConnected = device?.Connected == true;
         if (wasConnected)
         {
-            Say("Desconectando…");
+            Say(T("Desconectando…", "Disconnecting…"));
             BluetoothAudio.Disconnect(device!);
             await WaitAsync(() => !IsConnected, TimeSpan.FromSeconds(6), ct);
         }
@@ -99,10 +100,10 @@ public sealed class HeadphonesController(ulong address)
     /// <summary>Restart the radio and reconnect: the "turn Bluetooth off and on" trick, in one step.</summary>
     public async Task<HeadphonesResult> RepairAsync(bool includeVoice = true, CancellationToken ct = default)
     {
-        Say("Reiniciando el Bluetooth…");
+        Say(T("Reiniciando el Bluetooth…", "Restarting Bluetooth…"));
         if (!await BluetoothRadio.RestartAsync(ct))
         {
-            Say("Windows no dejó reiniciar el radio.");
+            Say(T("Windows no dejó reiniciar el radio.", "Windows didn't allow restarting the radio."));
             return HeadphonesResult.BluetoothOff;
         }
         // Windows reconnects paired audio devices by itself after the radio comes back.
@@ -118,7 +119,7 @@ public sealed class HeadphonesController(ulong address)
         var audio = enabled.Intersect(BtServices.AllAudio).ToList();
         if (audio.Count == 0) return;
         RememberProfiles(audio);
-        Say("Bloqueando la conexión automática…");
+        Say(T("Bloqueando la conexión automática…", "Blocking auto-connect…"));
         // Music last: while A2DP exists Windows still treats the device as audio.
         foreach (var g in audio.OrderBy(g => g == BtServices.AudioSink ? 1 : 0))
             ClassicBluetooth.SetService(Address, g, enabled: false);

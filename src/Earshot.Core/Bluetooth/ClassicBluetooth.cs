@@ -34,10 +34,10 @@ public static class BtServices
 
     public static string Describe(Guid g)
     {
-        if (g == AudioSink) return "A2DP (música)";
+        if (g == AudioSink) return Lang.T("A2DP (música)", "A2DP (music)");
         if (g == AvrcpTarget) return "AVRCP target";
         if (g == AvrcpController) return "AVRCP controller";
-        if (g == Handsfree) return "Manos libres (HFP)";
+        if (g == Handsfree) return Lang.T("Manos libres (HFP)", "Hands-free (HFP)");
         if (g == Headset) return "Headset (HSP)";
         return g.ToString();
     }
@@ -133,14 +133,14 @@ public static class ClassicBluetooth
         var err = BluetoothSetServiceState(radio.Handle, ref info, ref guid, enabled ? BLUETOOTH_SERVICE_ENABLE : BLUETOOTH_SERVICE_DISABLE);
         // ERROR_SERVICE_DOES_NOT_EXIST (1060) / ERROR_NOT_FOUND (1168): the device does not offer this profile.
         if (err != 0 && err != 1060 && err != 1168 && err != 87)
-            throw new Win32Exception((int)err, $"No se pudo cambiar {BtServices.Describe(service)} (error {err}).");
+            throw new Win32Exception((int)err, Lang.T($"No se pudo cambiar {BtServices.Describe(service)} (error {err}).", $"Couldn't change {BtServices.Describe(service)} (error {err})."));
     }
 
     private static BLUETOOTH_DEVICE_INFO Lookup(RadioHandle radio, ulong address)
     {
         var info = BLUETOOTH_DEVICE_INFO.Create(address);
         var err = BluetoothGetDeviceInfo(radio.Handle, ref info);
-        if (err != 0) throw new Win32Exception((int)err, $"El dispositivo {BtAddress.Format(address)} no está emparejado.");
+        if (err != 0) throw new Win32Exception((int)err, Lang.T($"El dispositivo {BtAddress.Format(address)} no está emparejado.", $"Device {BtAddress.Format(address)} is not paired."));
         return info;
     }
 
@@ -162,4 +162,4 @@ public static class ClassicBluetooth
     }
 }
 
-public sealed class BluetoothUnavailableException() : Exception("El Bluetooth está apagado o no hay adaptador.");
+public sealed class BluetoothUnavailableException() : Exception(Lang.T("El Bluetooth está apagado o no hay adaptador.", "Bluetooth is off or there is no adapter."));

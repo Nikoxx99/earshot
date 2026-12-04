@@ -29,6 +29,9 @@ public sealed class Settings
 
     public bool LowBatteryAlerts { get; set; } = true;
 
+    /// <summary>"es" or "en"; empty follows the Windows display language.</summary>
+    public string Language { get; set; } = "";
+
     public bool FirstRunDone { get; set; }
 
     /// <summary>Install location whose tray icon was already moved out of the overflow.</summary>

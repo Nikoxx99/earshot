@@ -4,7 +4,7 @@
 
 [Read in English](README.md)
 
-<p align="center"><img src="docs/screenshot.png" width="420" alt="Panel de Earshot en la bandeja de Windows 11 con los AirPods Pro, los botones Conectar y Reparar y las opciones"></p>
+<p align="center"><img src="docs/screenshot-es.png" width="420" alt="Panel de Earshot en la bandeja de Windows 11 con los AirPods Pro, los botones Conectar y Reparar y las opciones"></p>
 
 ## Qué corrige
 
@@ -58,6 +58,10 @@ Sí, la de cada AirPod y la del estuche, y cuáles se están cargando. Abre el e
 ### ¿Envía datos a algún lado?
 
 No. No tiene código de red, analítica ni telemetría. Los ajustes quedan en `%APPDATA%\Earshot\settings.json`.
+
+### ¿Puedo cambiar el idioma?
+
+Earshot sale en español si Windows está en español y en inglés si no. Para fijar uno, pon `"Language": "es"` o `"en"` en `%APPDATA%\Earshot\settings.json` y vuelve a abrir Earshot.
 
 ## Desinstalar
 

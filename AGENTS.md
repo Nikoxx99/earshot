@@ -12,7 +12,9 @@ Windows tray app that replaces the Bluetooth tray icon and manages AirPods: conn
 
 ## Rules
 
-- UI copy is Spanish (Colombian, friendly, informal "tú"). README.md is English, README.es.md Spanish; keep both and `llms.txt` in sync when features change.
+- UI copy is bilingual through `Lang.T("es", "en")` in `Earshot.Core/Lang.cs`: Spanish when the Windows display language is Spanish, English otherwise (`EARSHOT_LANG` or the `Language` setting forces one). Spanish copy is Colombian, friendly, informal "tú". Every new user-facing string needs both. Percentages go through `Lang.Pct`.
+- README.md is English, README.es.md Spanish; keep both and `llms.txt` in sync when features change. Screenshots: `docs/screenshot.png` (English) and `docs/screenshot-es.png`.
+- To preview the English UI on a Spanish Windows: quit the running copy and start `Earshot.exe` with `EARSHOT_LANG=en`. Reinstall with `tools/install.ps1` afterwards so autostart points back to the installed copy.
 - No network code, telemetry or admin requirements.
 - Hardware facts below were verified on a real device; keep them updated when you learn something new.
 
