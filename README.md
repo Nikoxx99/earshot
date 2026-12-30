@@ -137,4 +137,4 @@ Agents and contributors: start with [AGENTS.md](AGENTS.md). Pushing a `v*` tag b
 
 ## License
 
-[MIT](LICENSE). Not affiliated with Apple or Microsoft. AirPods is a trademark of Apple Inc.
+[MIT](LICENSE). Built by [Nicolas Echeverry](https://nicodelatam.com/en/). Not affiliated with Apple or Microsoft. AirPods is a trademark of Apple Inc.
